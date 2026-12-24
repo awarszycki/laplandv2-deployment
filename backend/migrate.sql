@@ -39,3 +39,31 @@ CREATE TABLE IF NOT EXISTS attachments (
     CONSTRAINT fk_attachments_member   FOREIGN KEY (member_id)      REFERENCES members(id)  ON DELETE CASCADE,
     CONSTRAINT fk_attachments_uploader FOREIGN KEY (uploaded_by_id) REFERENCES members(id)  ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Trasy: propozycje tras z plików GPX (pliki w attachments_data/routes/)
+CREATE TABLE IF NOT EXISTS routes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    project_id INT NOT NULL,
+    created_by_id INT DEFAULT NULL,       -- kto zaproponował (uczestnik)
+    kind VARCHAR(8) NOT NULL DEFAULT 'hike',         -- hike / bike
+    name VARCHAR(120) NOT NULL,
+    description TEXT DEFAULT NULL,
+    day_number TINYINT UNSIGNED DEFAULT NULL,        -- dzień/etap wyprawy, NULL = bez dnia
+    avg_speed_kmh DECIMAL(4,1) DEFAULT NULL,         -- rower: do szacowania czasu
+    original_name VARCHAR(255) NOT NULL,
+    stored_name VARCHAR(64) NOT NULL UNIQUE,         -- plik w attachments_data/routes/
+    size_bytes INT NOT NULL,
+    -- statystyki policzone z GPX przy wgraniu (wysokość wygładzona)
+    distance_m INT NOT NULL,
+    ascent_m INT DEFAULT NULL,                       -- NULL = brak wysokości w pliku
+    descent_m INT DEFAULT NULL,
+    min_ele_m INT DEFAULT NULL,
+    max_ele_m INT DEFAULT NULL,
+    max_grade_pct DECIMAL(4,1) DEFAULT NULL,
+    point_count INT NOT NULL,
+    profile_preview TEXT DEFAULT NULL,               -- JSON: ~60 wysokości do miniatury
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_routes_project (project_id),
+    CONSTRAINT fk_routes_project FOREIGN KEY (project_id)    REFERENCES projects(id) ON DELETE CASCADE,
+    CONSTRAINT fk_routes_author  FOREIGN KEY (created_by_id) REFERENCES members(id)  ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

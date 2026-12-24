@@ -2,10 +2,15 @@ from fastapi import FastAPI, HTTPException, Depends, Query, File, Form, UploadFi
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List, Optional
+from functools import lru_cache
 import aiomysql
+import asyncio
+import json
 import os
 import uuid
 import zipfile
+
+import gpx
 
 app = FastAPI(title="Lapland v2 API")
 
@@ -24,6 +29,11 @@ ATTACHMENT_TYPES = {
 }
 INLINE_MIME_TYPES = {"application/pdf", "image/png", "image/jpeg"}
 
+# Trasy GPX: pliki w podkatalogu wolumenu załączników
+ROUTES_DIR       = os.path.join(ATTACHMENTS_DIR, "routes")
+MAX_ROUTE_BYTES  = 5 * 1024 * 1024
+ROUTE_KINDS      = {"hike", "bike"}
+
 DB_CONFIG = {
     "host":     os.getenv("DB_HOST", "lapland_db"),
     "port":     int(os.getenv("DB_PORT", 3306)),
@@ -41,6 +51,7 @@ async def get_db_pool():
 @app.on_event("startup")
 async def startup_event():
     os.makedirs(ATTACHMENTS_DIR, exist_ok=True)
+    os.makedirs(ROUTES_DIR, exist_ok=True)
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -178,11 +189,17 @@ async def delete_project(project_id: int, pool=Depends(get_db_pool)):
                 "SELECT stored_name FROM attachments WHERE project_id = %s", (project_id,)
             )
             stored_names = [r[0] for r in await cur.fetchall()]
+            await cur.execute(
+                "SELECT stored_name FROM routes WHERE project_id = %s", (project_id,)
+            )
+            route_files = [r[0] for r in await cur.fetchall()]
             await cur.execute("DELETE FROM projects WHERE id = %s", (project_id,))
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Projekt nie istnieje")
     for name in stored_names:
         _remove_attachment_file(name)
+    for name in route_files:
+        _remove_route_file(name)
     return {"status": "success"}
 
 # ── UCZESTNICY ────────────────────────────────────────────────────────
@@ -617,4 +634,222 @@ async def delete_attachment(attachment_id: int, pool=Depends(get_db_pool)):
                 raise HTTPException(status_code=404, detail="Załącznik nie istnieje")
             await cur.execute("DELETE FROM attachments WHERE id = %s", (attachment_id,))
     _remove_attachment_file(row[0])
+    return {"status": "success"}
+
+# ── TRASY (GPX) ───────────────────────────────────────────────────────
+
+ROUTE_COLUMNS = (
+    "id, project_id, created_by_id, kind, name, description, day_number, avg_speed_kmh, "
+    "original_name, size_bytes, distance_m, ascent_m, descent_m, min_ele_m, max_ele_m, "
+    "max_grade_pct, point_count, profile_preview, created_at"
+)
+
+class RoutePatch(BaseModel):
+    name:          Optional[str]   = None
+    description:   Optional[str]   = None
+    kind:          Optional[str]   = None
+    day_number:    Optional[int]   = None
+    avg_speed_kmh: Optional[float] = None
+
+def _route_path(stored_name: str) -> str:
+    return os.path.join(ROUTES_DIR, os.path.basename(stored_name))
+
+def _remove_route_file(stored_name: str):
+    try:
+        os.unlink(_route_path(stored_name))
+    except FileNotFoundError:
+        pass
+
+def _norm_route(row: dict) -> dict:
+    preview = row.get("profile_preview")
+    return {**row, "profile_preview": json.loads(preview) if preview else None}
+
+def _check_route_fields(name=None, description=None, kind=None, day_number=None, avg_speed_kmh=None):
+    """Walidacja wspólna dla POST i PATCH; zwraca oczyszczone nazwę i opis."""
+    if name is not None:
+        name = name.strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="Nazwa trasy jest wymagana")
+        if len(name) > 120:
+            raise HTTPException(status_code=422, detail="Nazwa może mieć najwyżej 120 znaków")
+    if description is not None:
+        description = description.strip()
+        if len(description) > 2000:
+            raise HTTPException(status_code=422, detail="Opis może mieć najwyżej 2000 znaków")
+    if kind is not None and kind not in ROUTE_KINDS:
+        raise HTTPException(status_code=422, detail="Nieznany rodzaj trasy")
+    if day_number is not None and not 1 <= day_number <= 30:
+        raise HTTPException(status_code=422, detail="Dzień musi być liczbą od 1 do 30")
+    if avg_speed_kmh is not None and not 3 <= avg_speed_kmh <= 60:
+        raise HTTPException(status_code=422, detail="Średnia prędkość musi mieć od 3 do 60 km/h")
+    return name, description
+
+@lru_cache(maxsize=16)
+def _route_track(stored_name: str) -> dict:
+    # Pliki tras są niezmienne (nowa wersja = nowy plik), więc można trzymać wynik w pamięci
+    result = gpx.analyze(gpx.read_points(_route_path(stored_name)))
+    return {"line": result["line"], "profile": result["profile"]}
+
+@app.get("/api/routes")
+async def get_routes(project_id: int = Query(...), pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                f"SELECT {ROUTE_COLUMNS} FROM routes "
+                "WHERE project_id = %s ORDER BY created_at DESC, id DESC",
+                (project_id,),
+            )
+            return [_norm_route(r) for r in await cur.fetchall()]
+
+@app.post("/api/routes")
+async def create_route(
+    project_id:    int           = Form(...),
+    name:          str           = Form(...),
+    kind:          str           = Form("hike"),
+    description:   str           = Form(""),
+    day_number:    Optional[str] = Form(None),   # puste → trasa bez dnia
+    avg_speed_kmh: Optional[str] = Form(None),
+    created_by_id: Optional[str] = Form(None),
+    file:          UploadFile    = File(...),
+    pool=Depends(get_db_pool),
+):
+    day    = _parse_optional_id(day_number, "day_number")
+    author = _parse_optional_id(created_by_id, "created_by_id")
+    try:
+        speed = float(avg_speed_kmh.replace(",", ".")) if avg_speed_kmh and avg_speed_kmh.strip() else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Niepoprawna średnia prędkość")
+    name, description = _check_route_fields(name, description, kind, day, speed)
+
+    original_name = os.path.basename((file.filename or "").replace("\\", "/")).strip()[:255]
+    if os.path.splitext(original_name)[1].lower() != ".gpx":
+        raise HTTPException(status_code=415, detail="Dozwolone są tylko pliki GPX")
+
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute("SELECT 1 FROM projects WHERE id = %s", (project_id,))
+            if not await cur.fetchone():
+                raise HTTPException(status_code=404, detail="Projekt nie istnieje")
+            if author is not None:
+                await cur.execute(
+                    "SELECT 1 FROM members WHERE id = %s AND project_id = %s", (author, project_id)
+                )
+                if not await cur.fetchone():
+                    raise HTTPException(status_code=422, detail="Uczestnik nie należy do tej wyprawy")
+
+    stored_name = uuid.uuid4().hex + ".gpx"
+    final_path  = _route_path(stored_name)
+    tmp_path    = final_path + ".part"
+    size = 0
+    try:
+        with open(tmp_path, "wb") as out:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_ROUTE_BYTES:
+                    raise HTTPException(status_code=413, detail="Plik jest za duży (limit 5 MB)")
+                out.write(chunk)
+        if size == 0:
+            raise HTTPException(status_code=422, detail="Plik jest pusty")
+        try:
+            result = await asyncio.to_thread(lambda: gpx.analyze(gpx.read_points(tmp_path)))
+        except gpx.GpxError as e:
+            raise HTTPException(status_code=415, detail=str(e))
+        os.replace(tmp_path, final_path)
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+    st = result["stats"]
+    try:
+        async with pool.acquire() as conn:
+            async with conn.cursor(aiomysql.DictCursor) as cur:
+                await cur.execute(
+                    "INSERT INTO routes (project_id, created_by_id, kind, name, description, "
+                    "day_number, avg_speed_kmh, original_name, stored_name, size_bytes, "
+                    "distance_m, ascent_m, descent_m, min_ele_m, max_ele_m, max_grade_pct, "
+                    "point_count, profile_preview) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (project_id, author, kind, name, description or None, day, speed,
+                     original_name, stored_name, size,
+                     st["distance_m"], st["ascent_m"], st["descent_m"], st["min_ele_m"],
+                     st["max_ele_m"], st["max_grade_pct"], st["point_count"],
+                     json.dumps(st["profile_preview"]) if st["profile_preview"] else None),
+                )
+                await cur.execute(
+                    f"SELECT {ROUTE_COLUMNS} FROM routes WHERE id = %s", (cur.lastrowid,)
+                )
+                return _norm_route(await cur.fetchone())
+    except Exception:
+        _remove_route_file(stored_name)
+        raise
+
+async def _route_file_row(route_id: int, pool) -> dict:
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                "SELECT original_name, stored_name FROM routes WHERE id = %s", (route_id,)
+            )
+            row = await cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Trasa nie istnieje")
+    if not os.path.isfile(_route_path(row["stored_name"])):
+        raise HTTPException(status_code=404, detail="Brak pliku na dysku")
+    return row
+
+@app.get("/api/routes/{route_id}/track")
+async def get_route_track(route_id: int, pool=Depends(get_db_pool)):
+    row = await _route_file_row(route_id, pool)
+    try:
+        return await asyncio.to_thread(_route_track, row["stored_name"])
+    except gpx.GpxError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+@app.get("/api/routes/{route_id}/gpx")
+async def get_route_gpx(route_id: int, pool=Depends(get_db_pool)):
+    row = await _route_file_row(route_id, pool)
+    return FileResponse(
+        _route_path(row["stored_name"]),
+        media_type="application/gpx+xml",
+        filename=row["original_name"],
+        content_disposition_type="attachment",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+@app.patch("/api/routes/{route_id}")
+async def patch_route(route_id: int, patch: RoutePatch, pool=Depends(get_db_pool)):
+    data = patch.model_dump(exclude_unset=True)
+    if not data:
+        raise HTTPException(status_code=400, detail="Brak danych do aktualizacji")
+    if data.get("name", "") is None or data.get("kind", "") is None:
+        raise HTTPException(status_code=422, detail="Nazwa i rodzaj trasy są wymagane")
+    name, description = _check_route_fields(
+        data.get("name"), data.get("description"), data.get("kind"),
+        data.get("day_number"), data.get("avg_speed_kmh"),
+    )
+    if "name" in data:
+        data["name"] = name
+    if "description" in data:
+        data["description"] = description or None
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            set_clause = ", ".join(f"{k}=%s" for k in data)
+            await cur.execute(
+                f"UPDATE routes SET {set_clause} WHERE id=%s", (*data.values(), route_id)
+            )
+            await cur.execute(f"SELECT {ROUTE_COLUMNS} FROM routes WHERE id = %s", (route_id,))
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Trasa nie istnieje")
+            return _norm_route(row)
+
+@app.delete("/api/routes/{route_id}")
+async def delete_route(route_id: int, pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute("SELECT stored_name FROM routes WHERE id = %s", (route_id,))
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Trasa nie istnieje")
+            await cur.execute("DELETE FROM routes WHERE id = %s", (route_id,))
+    _remove_route_file(row[0])
     return {"status": "success"}

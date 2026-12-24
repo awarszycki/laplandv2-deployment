@@ -1220,3 +1220,138 @@ a.btn-icon-action { text-decoration: none; }
   .attachment-thumb { width: 44px; height: 44px; }
   .attachment-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* ══════════════════════════════════════════
+   TRASY (GPX)
+══════════════════════════════════════════ */
+.route-add-btn { width: 100%; justify-content: center; }
+.route-form-title .btn-icon-action { margin-left: auto; }
+.route-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+
+.route-kind-hike { background: var(--c-3); }
+.route-kind-bike { background: var(--c-2); }
+
+/* Lista: karty */
+.route-list { list-style: none; display: grid; gap: 8px; }
+@media (min-width: 769px) { .route-list { grid-template-columns: 1fr 1fr; } }
+.route-card {
+  width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 14px 16px;
+  background: var(--surface-2); border: none;
+  border-radius: var(--radius-md);
+  transition: background 0.15s;
+}
+.route-card:hover { background: var(--surface-2-hover); }
+.route-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.route-card-name { font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.3; color: var(--text); }
+.route-card-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.route-card-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.route-card-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--text-dim); }
+.route-card-stat { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.route-card-stat strong { font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--text); }
+.route-card-meta { font-size: 13px; color: var(--text-faint); }
+.route-spark { width: 120px; height: 36px; flex-shrink: 0; }
+.route-spark-area { fill: var(--accent-dim); }
+.route-spark-line { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.route-spark-empty { font-size: 12px; color: var(--text-faint); text-align: right; line-height: 36px; }
+
+/* Szczegóły */
+.route-detail { display: flex; flex-direction: column; gap: 16px; }
+.route-back { align-self: flex-start; padding-left: 6px; }
+.route-detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.route-detail-title { font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.2; }
+.route-stats { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.route-stats .stat-tile { background: var(--surface-1); }
+.route-stat-sub { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
+.route-description { white-space: pre-line; color: var(--text); margin-bottom: 10px; }
+.route-description.muted { color: var(--text-faint); }
+.route-detail-meta { white-space: normal; margin-bottom: 14px; }
+.route-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+a.btn { text-decoration: none; }
+.route-edit { margin-top: 0; padding: 0; background: none; }
+
+/* Mapa */
+.route-map-wrap { border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-1); }
+.route-map { position: relative; height: 420px; }
+.route-map-canvas { width: 100%; height: 100%; background: var(--surface-2); font-family: var(--font-body); }
+.route-map-placeholder {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  color: var(--text-dim); font-size: 14px;
+}
+@media (max-width: 768px) { .route-map { height: 50vh; min-height: 260px; } }
+
+.route-map .leaflet-control-attribution { font-size: 11px; background: rgba(255,255,255,0.85); color: #333; }
+.route-map .leaflet-control-attribution a { color: #1f4f94; }
+.route-map .leaflet-bar a { color: #12151c; }
+
+.route-map-layers {
+  position: absolute; top: 10px; right: 10px; z-index: 500;
+  display: flex; padding: 3px; gap: 2px;
+  background: var(--surface-1); border-radius: 999px;
+}
+.route-map-layers button {
+  border: none; background: transparent; cursor: pointer;
+  padding: 5px 12px; border-radius: 999px;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--text-dim);
+}
+.route-map-layers button.active { background: var(--accent-strong); color: var(--text-on-fill); }
+.route-map-logo { position: absolute; left: 10px; bottom: 10px; z-index: 500; display: block; line-height: 0; }
+.route-map-logo img { height: 30px; width: auto; }
+.route-map-note {
+  position: absolute; left: 10px; bottom: 24px; z-index: 500;
+  padding: 3px 10px; border-radius: 999px;
+  background: var(--surface-1); color: var(--text-dim); font-size: 12px;
+}
+.route-map-unlock {
+  position: absolute; inset: 0; z-index: 600;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 40px;
+  background: transparent; border: none; cursor: pointer; font: inherit;
+}
+.route-map-unlock span {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: 999px;
+  background: var(--overlay); color: var(--text); font-size: 14px; font-weight: 600;
+}
+.route-map-lock {
+  position: absolute; top: 10px; left: 54px; z-index: 600;   /* obok przycisków zoomu */
+  width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-1); color: var(--accent);
+}
+
+/* Znaczniki start/meta: kropka na punkcie, etykieta nad nią */
+.route-pin-wrap { background: none; border: none; }
+.route-pin-dot {
+  position: absolute; left: -7px; top: -7px; width: 14px; height: 14px;
+  border-radius: 50%; background: #12151c; box-shadow: 0 0 0 3px #ffffff;
+}
+.route-pin {
+  position: absolute; left: 0; top: -12px; transform: translate(-50%, -100%);
+  padding: 1px 8px; border-radius: 6px;
+  background: #12151c; color: #ffffff;
+  font-family: var(--font-display); font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap;
+}
+
+/* Profil wysokości */
+.elevation { position: relative; }
+.elevation-svg { display: block; touch-action: pan-y; cursor: crosshair; user-select: none; }
+.elevation-grid { stroke: var(--line); stroke-width: 1; }
+.elevation-tick { fill: var(--text-faint); font-size: 11px; font-family: var(--font-body); }
+.elevation-area { fill: var(--accent-dim); }
+.elevation-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.elevation-line.on-bands { stroke: var(--text); stroke-width: 1.5; }
+.elevation-cursor line { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
+.elevation-cursor circle { fill: var(--accent-strong); stroke: var(--surface-1); stroke-width: 2; }
+.elevation-tooltip {
+  position: absolute; top: 4px; pointer-events: none;
+  display: flex; gap: 8px; align-items: baseline;
+  padding: 4px 10px; border-radius: var(--radius-sm);
+  background: var(--surface-3); color: var(--text-dim); font-size: 13px; white-space: nowrap;
+}
+.elevation-tooltip strong { color: var(--text); font-weight: 600; }
+.elevation-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--text-dim); }
+.elevation-legend-title { color: var(--text-faint); }
+.elevation-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.elevation-legend-item i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
