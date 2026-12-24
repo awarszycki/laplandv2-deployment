@@ -3,6 +3,7 @@ import Ekipa      from "./Ekipa";
 import Finanse    from "./Finanse";
 import Ekwipunek  from "./Ekwipunek";
 import Pliki      from "./Pliki";
+import SelectedRoutesCard from "./SelectedRoutesCard";
 
 // Mapa (Leaflet) ładowana dopiero po wejściu w zakładkę
 const Trasy = lazy(() => import("./Trasy"));
@@ -68,6 +69,7 @@ export default function Dashboard({ project, onBack }) {
   const [sharedGear, setSharedGear] = useState([]);
   const [attachments, setAttachments] = useState([]);
   const [routes, setRoutes]         = useState([]);
+  const [openRouteId, setOpenRouteId] = useState(null);   // trasa do otwarcia po przejściu z Ekipy
   const [loading, setLoading]       = useState(true);
 
   const normalizeExpenses = useCallback((rawExpenses) => {
@@ -312,6 +314,53 @@ export default function Dashboard({ project, onBack }) {
     if (res.ok || res.status === 404) setRoutes(prev => prev.filter(r => r.id !== id));
   }, []);
 
+  // Zwraca zaktualizowaną trasę; przy błędzie rzuca Error z komunikatem backendu
+  const routeRequest = useCallback(async (url, options) => {
+    const res = await fetch(url, options).catch(() => null);
+    if (!res?.ok) {
+      const body = await res?.json().catch(() => null);
+      throw new Error(typeof body?.detail === "string" ? body.detail : "Nie udało się zapisać — spróbuj ponownie");
+    }
+    return res.json();
+  }, []);
+
+  const handleVoteRoute = useCallback(async (routeId, memberId, vote) => {
+    const route = await routeRequest(`/api/routes/${routeId}/votes/${memberId}`, { method: vote ? "PUT" : "DELETE" });
+    setRoutes(prev => prev.map(r => r.id === routeId ? route : r));
+  }, [routeRequest]);
+
+  // Wybór zdejmuje oznaczenie z innego wariantu tego dnia — backend zwraca całą listę
+  const handleSelectRoute = useCallback(async (routeId, selected) => {
+    const list = await routeRequest(`/api/routes/${routeId}/select`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ selected }),
+    });
+    setRoutes(list);
+  }, [routeRequest]);
+
+  const handleAddRouteComment = useCallback(async (routeId, memberId, body) => {
+    const comment = await routeRequest(`/api/routes/${routeId}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ member_id: Number(memberId), body }),
+    });
+    setRoutes(prev => prev.map(r => r.id === routeId ? { ...r, comment_count: r.comment_count + 1 } : r));
+    return comment;
+  }, [routeRequest]);
+
+  const handleDeleteRouteComment = useCallback(async (routeId, commentId) => {
+    const res = await fetch(`/api/route_comments/${commentId}`, { method: "DELETE" }).catch(() => null);
+    if (!res || (!res.ok && res.status !== 404)) throw new Error("Nie udało się usunąć komentarza");
+    setRoutes(prev => prev.map(r => r.id === routeId ? { ...r, comment_count: Math.max(0, r.comment_count - 1) } : r));
+  }, []);
+
+  const openRoute = useCallback((id) => {
+    setOpenRouteId(id);
+    setTab("trasy");
+    window.scrollTo({ top: 0 });
+  }, []);
+
   const myGear = gearByMemberAndCategory(gearItems);
 
   if (loading) {
@@ -362,6 +411,7 @@ export default function Dashboard({ project, onBack }) {
       <main className="app-main">
         {tab === "ekipa" && (
           <Ekipa
+            header={<SelectedRoutesCard routes={routes} onOpen={openRoute} />}
             members={members}
             expenses={expenses}
             myGear={myGear}
@@ -416,6 +466,12 @@ export default function Dashboard({ project, onBack }) {
               onAddRoute={handleAddRoute}
               onPatchRoute={handlePatchRoute}
               onDeleteRoute={handleDeleteRoute}
+              onVoteRoute={handleVoteRoute}
+              onSelectRoute={handleSelectRoute}
+              onAddComment={handleAddRouteComment}
+              onDeleteComment={handleDeleteRouteComment}
+              openRouteId={openRouteId}
+              onRouteOpened={() => setOpenRouteId(null)}
             />
           </Suspense>
         )}

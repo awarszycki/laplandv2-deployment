@@ -120,3 +120,14 @@ export function formatDelta(diff, format) {
   if (Math.abs(diff) < 1e-9) return `±${format(0)}`;
   return `${diff > 0 ? "+" : "−"}${format(Math.abs(diff))}`;
 }
+
+// ── Głosy i wybór (jeden wybrany wariant na dzień/etap) ───────────
+
+export const isSelected = route => route.selected_at != null;
+export const voteCount  = route => route.vote_member_ids?.length ?? 0;
+
+// Wybrane warianty w kolejności dni (bez dnia — na końcu)
+export function selectedRoutes(routes) {
+  return routes.filter(isSelected).sort((a, b) =>
+    (a.day_number ?? Infinity) - (b.day_number ?? Infinity) || a.id - b.id);
+}

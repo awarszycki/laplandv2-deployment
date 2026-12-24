@@ -4,7 +4,7 @@ import RouteMap from "./RouteMap";
 import ElevationProfile from "./ElevationProfile";
 import useTrack from "./useTrack";
 import {
-  COMPARE_COLORS, routeGroup, estimateMinutes, nearestIndex,
+  COMPARE_COLORS, routeGroup, estimateMinutes, nearestIndex, voteCount,
   formatDistance, formatDuration, formatMeters, formatGrade, formatDelta,
 } from "../lib/routes";
 
@@ -22,9 +22,10 @@ function rows(a, b) {
     { label: "Zejścia", a: a.descent_m, b: b.descent_m, format: formatMeters },
     { label: "Czas (szac.)", a: estimateMinutes(a), b: estimateMinutes(b), format: formatDuration },
     { label: "Maks. wysokość", a: a.max_ele_m, b: b.max_ele_m, format: formatMeters },
+    { label: "Głosy", a: voteCount(a), b: voteCount(b), format: v => String(v) },
   ];
   if (a.kind === "bike") {
-    out.push({ label: "Maks. nachylenie", a: Number(a.max_grade_pct), b: Number(b.max_grade_pct), format: formatGrade, raw: true });
+    out.push({ label: "Maks. nachylenie", a: Number(a.max_grade_pct), b: Number(b.max_grade_pct), format: formatGrade });
   }
   return out;
 }

@@ -642,7 +642,10 @@ ROUTE_COLUMNS = (
     "id, project_id, parent_id, created_by_id, kind, name, description, change_note, "
     "day_number, avg_speed_kmh, "
     "original_name, size_bytes, distance_m, ascent_m, descent_m, min_ele_m, max_ele_m, "
-    "max_grade_pct, point_count, profile_preview, created_at"
+    "max_grade_pct, point_count, profile_preview, selected_at, created_at, "
+    # głosy i liczba komentarzy — podzapytania, żeby lista ładowała się jednym zapytaniem
+    "(SELECT GROUP_CONCAT(v.member_id) FROM route_votes v WHERE v.route_id = routes.id) AS vote_ids, "
+    "(SELECT COUNT(*) FROM route_comments c WHERE c.route_id = routes.id) AS comment_count"
 )
 
 class RoutePatch(BaseModel):
@@ -664,7 +667,12 @@ def _remove_route_file(stored_name: str):
 
 def _norm_route(row: dict) -> dict:
     preview = row.get("profile_preview")
-    return {**row, "profile_preview": json.loads(preview) if preview else None}
+    votes = row.pop("vote_ids", None)
+    return {
+        **row,
+        "profile_preview": json.loads(preview) if preview else None,
+        "vote_member_ids": sorted(int(x) for x in votes.split(",")) if votes else [],
+    }
 
 def _check_route_fields(name=None, description=None, kind=None, day_number=None, avg_speed_kmh=None):
     """Walidacja wspólna dla POST i PATCH; zwraca oczyszczone nazwę i opis."""
@@ -865,7 +873,7 @@ async def patch_route(route_id: int, patch: RoutePatch, pool=Depends(get_db_pool
         data["description"] = description or None
     async with pool.acquire() as conn:
         async with conn.cursor(aiomysql.DictCursor) as cur:
-            await cur.execute("SELECT parent_id FROM routes WHERE id = %s", (route_id,))
+            await cur.execute("SELECT parent_id, day_number FROM routes WHERE id = %s", (route_id,))
             current = await cur.fetchone()
             if not current:
                 raise HTTPException(status_code=404, detail="Trasa nie istnieje")
@@ -884,6 +892,12 @@ async def patch_route(route_id: int, patch: RoutePatch, pool=Depends(get_db_pool
                 await cur.execute(
                     f"UPDATE routes SET {', '.join(f'{k}=%s' for k in shared)} WHERE parent_id=%s",
                     (*shared.values(), route_id),
+                )
+            # Przeniesienie na inny dzień zdejmuje wybór (w nowym dniu może już być wybrany wariant)
+            if "day_number" in shared and shared["day_number"] != current["day_number"]:
+                await cur.execute(
+                    "UPDATE routes SET selected_at = NULL WHERE id = %s OR parent_id = %s",
+                    (route_id, route_id),
                 )
             await cur.execute(f"SELECT {ROUTE_COLUMNS} FROM routes WHERE id = %s", (route_id,))
             row = await cur.fetchone()
@@ -905,3 +919,128 @@ async def delete_route(route_id: int, pool=Depends(get_db_pool)):
             await cur.execute("DELETE FROM routes WHERE id = %s", (route_id,))
     _remove_route_file(row[0])
     return {"status": "success"}
+
+# ── TRASY: GŁOSY, KOMENTARZE, WYBÓR ───────────────────────────────────
+
+class RouteVote(BaseModel):
+    member_id: int
+
+class RouteCommentCreate(BaseModel):
+    member_id: int
+    body:      str
+
+class RouteSelect(BaseModel):
+    selected: bool
+
+COMMENT_COLUMNS = "id, route_id, member_id, body, created_at"
+
+async def _route_project(cur, route_id: int) -> int:
+    await cur.execute("SELECT project_id FROM routes WHERE id = %s", (route_id,))
+    row = await cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Trasa nie istnieje")
+    return row[0]
+
+async def _check_member(cur, member_id: int, project_id: int):
+    await cur.execute(
+        "SELECT 1 FROM members WHERE id = %s AND project_id = %s", (member_id, project_id)
+    )
+    if not await cur.fetchone():
+        raise HTTPException(status_code=422, detail="Uczestnik nie należy do tej wyprawy")
+
+async def _route_row(cur, route_id: int) -> dict:
+    await cur.execute(f"SELECT {ROUTE_COLUMNS} FROM routes WHERE id = %s", (route_id,))
+    return _norm_route(await cur.fetchone())
+
+@app.put("/api/routes/{route_id}/votes/{member_id}")
+async def add_route_vote(route_id: int, member_id: int, pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await _check_member(cur, member_id, await _route_project(cur, route_id))
+            await cur.execute(
+                "INSERT IGNORE INTO route_votes (route_id, member_id) VALUES (%s, %s)",
+                (route_id, member_id),
+            )
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            return await _route_row(cur, route_id)
+
+@app.delete("/api/routes/{route_id}/votes/{member_id}")
+async def delete_route_vote(route_id: int, member_id: int, pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await _route_project(cur, route_id)
+            await cur.execute(
+                "DELETE FROM route_votes WHERE route_id = %s AND member_id = %s", (route_id, member_id)
+            )
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            return await _route_row(cur, route_id)
+
+@app.get("/api/routes/{route_id}/comments")
+async def get_route_comments(route_id: int, pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                f"SELECT {COMMENT_COLUMNS} FROM route_comments WHERE route_id = %s "
+                "ORDER BY created_at, id", (route_id,),
+            )
+            return await cur.fetchall()
+
+@app.post("/api/routes/{route_id}/comments")
+async def create_route_comment(route_id: int, comment: RouteCommentCreate, pool=Depends(get_db_pool)):
+    body = comment.body.strip()
+    if not body:
+        raise HTTPException(status_code=422, detail="Komentarz nie może być pusty")
+    if len(body) > 2000:
+        raise HTTPException(status_code=422, detail="Komentarz może mieć najwyżej 2000 znaków")
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await _check_member(cur, comment.member_id, await _route_project(cur, route_id))
+            await cur.execute(
+                "INSERT INTO route_comments (route_id, member_id, body) VALUES (%s, %s, %s)",
+                (route_id, comment.member_id, body),
+            )
+            comment_id = cur.lastrowid
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                f"SELECT {COMMENT_COLUMNS} FROM route_comments WHERE id = %s", (comment_id,)
+            )
+            return await cur.fetchone()
+
+@app.delete("/api/route_comments/{comment_id}")
+async def delete_route_comment(comment_id: int, pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute("DELETE FROM route_comments WHERE id = %s", (comment_id,))
+            if cur.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Komentarz nie istnieje")
+            return {"status": "success"}
+
+@app.post("/api/routes/{route_id}/select")
+async def select_route(route_id: int, body: RouteSelect, pool=Depends(get_db_pool)):
+    """Oznacza wariant jako wybrany — jeden na dzień/etap w projekcie (bez dnia: jeden wspólny).
+    Zwraca całą listę tras projektu, bo wybór zdejmuje oznaczenie z innego wariantu."""
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                "SELECT project_id, day_number FROM routes WHERE id = %s", (route_id,)
+            )
+            route = await cur.fetchone()
+            if not route:
+                raise HTTPException(status_code=404, detail="Trasa nie istnieje")
+            await conn.begin()
+            try:
+                if body.selected:
+                    await cur.execute(
+                        "UPDATE routes SET selected_at = NULL "
+                        "WHERE project_id = %s AND day_number <=> %s",
+                        (route["project_id"], route["day_number"]),
+                    )
+                await cur.execute(
+                    "UPDATE routes SET selected_at = " + ("CURRENT_TIMESTAMP" if body.selected else "NULL")
+                    + " WHERE id = %s", (route_id,),
+                )
+                await conn.commit()
+            except Exception:
+                await conn.rollback()
+                raise
+    return await get_routes(project_id=route["project_id"], pool=pool)

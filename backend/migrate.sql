@@ -74,3 +74,27 @@ ALTER TABLE routes
   ADD COLUMN IF NOT EXISTS change_note VARCHAR(500) DEFAULT NULL AFTER description,
   ADD INDEX IF NOT EXISTS idx_routes_parent (parent_id),
   ADD CONSTRAINT fk_routes_parent FOREIGN KEY IF NOT EXISTS (parent_id) REFERENCES routes(id) ON DELETE CASCADE;
+
+-- Trasy (etap 3): wybrany wariant (jeden na dzień/etap), głosy +1, komentarze
+ALTER TABLE routes
+  ADD COLUMN IF NOT EXISTS selected_at TIMESTAMP NULL DEFAULT NULL AFTER profile_preview;
+
+CREATE TABLE IF NOT EXISTS route_votes (
+    route_id INT NOT NULL,
+    member_id INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (route_id, member_id),                -- jeden głos uczestnika na wariant
+    CONSTRAINT fk_route_votes_route  FOREIGN KEY (route_id)  REFERENCES routes(id)  ON DELETE CASCADE,
+    CONSTRAINT fk_route_votes_member FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS route_comments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    route_id INT NOT NULL,
+    member_id INT DEFAULT NULL,                       -- autor; NULL po usunięciu uczestnika
+    body TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_route_comments_route (route_id),
+    CONSTRAINT fk_route_comments_route  FOREIGN KEY (route_id)  REFERENCES routes(id)  ON DELETE CASCADE,
+    CONSTRAINT fk_route_comments_member FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

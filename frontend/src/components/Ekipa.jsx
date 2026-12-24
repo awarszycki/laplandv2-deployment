@@ -15,7 +15,7 @@ function getGearStats(gearForMember) {
   return { total, packed };
 }
 
-export default function Ekipa({ members, expenses, myGear, attachments, currentUser, onAddMember, onUpdateMember, onDeleteMember, onDeleteAttachment }) {
+export default function Ekipa({ members, expenses, myGear, attachments, currentUser, onAddMember, onUpdateMember, onDeleteMember, onDeleteAttachment, header }) {
   const [newName, setNewName]         = useState("");
   const [filesOpenId, setFilesOpenId] = useState(null);   // uczestnik z rozwiniętą listą plików
   const [editingId, setEditingId]     = useState(null);
@@ -50,6 +50,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:"16px" }}>
+      {header}
 
       {/* Podsumowanie */}
       <div className="card">
