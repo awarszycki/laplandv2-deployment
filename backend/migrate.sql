@@ -5,6 +5,10 @@
 
 USE lapland;
 
+-- Data dodania wydatku; istniejące wydatki pozostają bez znanej daty
+ALTER TABLE expenses
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMP NULL DEFAULT NULL;
+
 -- Dodaj weight_g do gear_items jeśli nie istnieje
 ALTER TABLE gear_items
   MODIFY COLUMN weight_g INT NOT NULL DEFAULT 0;

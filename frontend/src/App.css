@@ -476,6 +476,24 @@ button.badge { border: none; cursor: pointer; }
   border-radius: var(--radius-md);
   padding: 16px 12px; text-align: center;
 }
+.balance-item-button {
+  display: flex; flex-direction: column; align-items: center;
+  width: 100%; border: 1px solid var(--accent-line);
+  color: inherit; font: inherit; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.balance-item-button:hover {
+  background: var(--surface-2-hover); border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.balance-item-button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.balance-details-link {
+  display: inline-flex; align-items: center; gap: 3px;
+  margin-top: 8px; color: var(--accent);
+  font-size: 13px; font-weight: 600;
+}
 
 .balance-name {
   font-family: var(--font-display);
@@ -820,6 +838,73 @@ input.name-input {
 .dialog-actions { display: flex; gap: 10px; }
 .dialog-actions .btn { flex: 1; justify-content: center; }
 
+.member-expense-overlay { z-index: 1001; }
+.member-expense-dialog {
+  display: flex; flex-direction: column;
+  width: min(100%, 680px); max-height: min(88vh, 820px);
+  overflow: hidden; border: 1px solid var(--line);
+  border-radius: var(--radius-lg); background: var(--surface-1);
+  box-shadow: var(--shadow-md); text-align: left;
+  animation: fadeIn 0.18s ease-out;
+}
+.member-expense-header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px; padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.member-expense-subtitle { margin-top: 2px; color: var(--text-dim); font-size: 14px; }
+.member-expense-close {
+  display: grid; place-items: center; flex: 0 0 44px;
+  width: 44px; height: 44px; margin: -6px -8px 0 0;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-2); color: var(--text);
+  cursor: pointer;
+}
+.member-expense-close:hover { border-color: var(--accent); color: var(--accent); }
+.member-expense-content {
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 20px 24px; display: flex; flex-direction: column; gap: 24px;
+}
+.member-expense-section h3 {
+  margin-bottom: 10px; color: var(--text);
+  font-family: var(--font-display); font-size: 17px;
+}
+.member-expense-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.member-expense-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 12px 14px;
+  border-radius: var(--radius-md); background: var(--surface-2);
+}
+.member-expense-row-main {
+  display: flex; flex-direction: column; min-width: 0; gap: 2px;
+}
+.member-expense-row-main strong {
+  overflow-wrap: anywhere; color: var(--text); font-size: 15px;
+}
+.member-expense-row-main span,
+.member-expense-row-amounts span,
+.member-expense-empty { color: var(--text-dim); font-size: 13px; }
+.member-expense-row-amounts {
+  display: flex; flex-direction: column; align-items: flex-end;
+  flex: 0 0 auto; gap: 2px; font-size: 13px;
+}
+.member-expense-row-amounts strong { color: var(--accent); white-space: nowrap; }
+.member-expense-summary {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 24px 20px; border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.member-expense-summary > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.member-expense-summary span { color: var(--text-dim); }
+.member-expense-summary strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.member-expense-summary .member-expense-balance {
+  margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line);
+  font-size: 17px;
+}
+.member-expense-balance strong { color: var(--accent); }
+
 /* ══════════════════════════════════════════
    LOADING
 ══════════════════════════════════════════ */
@@ -1000,6 +1085,18 @@ input.name-input {
   .mobile-bottom-nav {
     display: none !important;
   }
+}
+
+@media (max-width: 520px) {
+  .member-expense-overlay { align-items: flex-end; padding: 0; }
+  .member-expense-dialog {
+    width: 100%; max-height: 92dvh; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .member-expense-header { padding: 16px 18px; }
+  .member-expense-content { padding: 16px 18px; gap: 20px; }
+  .member-expense-summary { padding: 14px 18px max(16px, env(safe-area-inset-bottom)); }
+  .member-expense-row { align-items: flex-start; gap: 10px; padding: 11px; }
+  .member-expense-row-amounts { font-size: 12px; }
 }
 
 .animate-fade-in {
