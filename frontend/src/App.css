@@ -1143,3 +1143,80 @@ svg.w-12 {
 
 /* Spacing utilities */
 .mx-auto { margin-left: auto; margin-right: auto; }
+
+/* ══════════════════════════════════════════
+   ZAŁĄCZNIKI
+══════════════════════════════════════════ */
+.attachment-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.attachment-item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  transition: background 0.15s;
+}
+.attachment-item:hover { background: var(--surface-2-hover); }
+.attachment-thumb {
+  width: 52px; height: 52px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  overflow: hidden;
+  text-decoration: none;
+}
+.attachment-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.attachment-ext {
+  font-family: var(--font-display);
+  font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.attachment-info { flex: 1; min-width: 0; }
+.attachment-title {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+  font-weight: 600; font-size: 16px; color: var(--text);
+  margin-bottom: 2px;
+}
+.attachment-meta {
+  font-size: 13px; color: var(--text-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.attachment-meta strong { color: var(--text-dim); font-weight: 600; }
+.attachment-actions { display: flex; gap: 4px; flex-shrink: 0; }
+a.btn-icon-action { text-decoration: none; }
+
+.attachment-filters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.attachment-pick { flex: 1; justify-content: center; }
+.attachment-hint { font-size: 13px; color: var(--text-faint); margin-top: 6px; }
+.attachment-error {
+  margin-top: 12px; padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-dim); color: var(--danger);
+  font-size: 14px;
+}
+.attachment-picked {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+.attachment-picked-name { flex: 1; min-width: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-picked-size { font-size: 13px; color: var(--text-dim); flex-shrink: 0; }
+
+/* Pliki przy uczestniku w Ekipie */
+.stat-button {
+  background: none; border: none; padding: 0; text-align: left;
+  cursor: pointer; color: inherit; font: inherit;
+}
+.stat-button .stat-value { color: var(--accent); }
+.stat-button:hover .stat-value { text-decoration: underline; }
+.member-attachments { grid-column: 1 / -1; }
+.member-item.files-open { grid-column: 1 / -1; }
+.member-attachments .attachment-item { background: var(--surface-1); }
+
+@media (max-width: 520px) {
+  .attachment-item { align-items: flex-start; gap: 10px; padding: 11px; flex-wrap: wrap; }
+  .attachment-thumb { width: 44px; height: 44px; }
+  .attachment-actions { width: 100%; justify-content: flex-end; }
+}
