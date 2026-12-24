@@ -11,6 +11,10 @@
 
     # 1. API → backend (zachowaj /api prefix)
     handle /api/* {
+        # Załączniki do 10 MB (sprawdza backend) + zapas na pola formularza
+        request_body {
+            max_size 11MB
+        }
         reverse_proxy lapland_backend:8000
     }
 

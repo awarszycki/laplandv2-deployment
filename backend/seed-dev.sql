@@ -74,3 +74,11 @@ INSERT INTO shared_gear (name, weight_g, assigned_member_id, packed, project_id)
 ('Apteczka grupowa', 900, @ania, FALSE, @p),
 ('Saperka', 650, NULL, FALSE, @p),
 ('Lina 30 m', 1800, NULL, FALSE, @p);
+
+-- Załączniki (metadane; pliki devseed-* generuje scripts/seed-dev.sh w wolumenie attachments_data)
+INSERT INTO attachments (project_id, member_id, uploaded_by_id, category, description, original_name, stored_name, mime_type, size_bytes, created_at) VALUES
+(@p, @ania,   @ania,  'ticket',  'Bilet PKP Kraków–Zakopane, 14.02', 'Bilet PKP Kraków–Zakopane.pdf', 'devseed-bilet-pkp.pdf', 'application/pdf', 0, NOW() - INTERVAL 5 DAY),
+(@p, @bartek, @ania,  'ticket',  'Bilet lotniczy KRK–RVN, 15.02', 'Bilet lotniczy Bartek.pdf', 'devseed-bilet-lot.pdf', 'application/pdf', 0, NOW() - INTERVAL 4 DAY),
+(@p, NULL,    @kasia, 'booking', 'Rezerwacja domku nad jeziorem, 15–22.02', 'Rezerwacja domku.pdf', 'devseed-rezerwacja-domku.pdf', 'application/pdf', 0, NOW() - INTERVAL 3 DAY),
+(@p, @kasia,  @kasia, 'ticket',  'Karta pokładowa (zdjęcie)', 'karta_pokładowa.png', 'devseed-karta-pokladowa.png', 'image/png', 0, NOW() - INTERVAL 2 DAY),
+(@p, @michal, @ola,   'other',   'Lista rzeczy do wypożyczenia', 'Wypożyczalnia — lista.docx', 'devseed-lista.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 0, NOW() - INTERVAL 1 DAY);
