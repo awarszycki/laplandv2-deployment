@@ -33,8 +33,9 @@ if [[ -z "$(db_sql -N -e "SHOW TABLES LIKE 'projects'")" ]]; then
 fi
 
 if [[ -z "$(db_sql -N -e "SHOW TABLES LIKE 'attachments'")" || -z "$(db_sql -N -e "SHOW TABLES LIKE 'routes'")" \
-      || -z "$(db_sql -N -e "SHOW COLUMNS FROM routes LIKE 'parent_id'")" ]]; then
-  echo "Brak tabeli attachments / routes lub kolumny routes.parent_id — wgrywam migracje z backend/migrate.sql."
+      || -z "$(db_sql -N -e "SHOW COLUMNS FROM routes LIKE 'parent_id'")" \
+      || -z "$(db_sql -N -e "SHOW TABLES LIKE 'route_comments'")" ]]; then
+  echo "Schemat starszy niż kod (brak attachments / routes / routes.parent_id / route_comments) — wgrywam backend/migrate.sql."
   db_sql < backend/migrate.sql
 fi
 

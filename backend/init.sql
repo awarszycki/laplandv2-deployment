@@ -106,12 +106,34 @@ CREATE TABLE IF NOT EXISTS routes (
     max_grade_pct DECIMAL(4,1) DEFAULT NULL,
     point_count INT NOT NULL,
     profile_preview TEXT DEFAULT NULL,               -- JSON: ~60 wysokości do miniatury
+    selected_at TIMESTAMP NULL DEFAULT NULL,         -- wybrany wariant (jeden na dzień/etap w projekcie)
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_routes_project (project_id),
     INDEX idx_routes_parent (parent_id),
     CONSTRAINT fk_routes_project FOREIGN KEY (project_id)    REFERENCES projects(id) ON DELETE CASCADE,
     CONSTRAINT fk_routes_parent  FOREIGN KEY (parent_id)     REFERENCES routes(id)   ON DELETE CASCADE,
     CONSTRAINT fk_routes_author  FOREIGN KEY (created_by_id) REFERENCES members(id)  ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 8. GŁOSY I KOMENTARZE DO TRAS
+CREATE TABLE IF NOT EXISTS route_votes (
+    route_id INT NOT NULL,
+    member_id INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (route_id, member_id),                -- jeden głos uczestnika na wariant
+    CONSTRAINT fk_route_votes_route  FOREIGN KEY (route_id)  REFERENCES routes(id)  ON DELETE CASCADE,
+    CONSTRAINT fk_route_votes_member FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS route_comments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    route_id INT NOT NULL,
+    member_id INT DEFAULT NULL,                       -- autor; NULL po usunięciu uczestnika
+    body TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_route_comments_route (route_id),
+    CONSTRAINT fk_route_comments_route  FOREIGN KEY (route_id)  REFERENCES routes(id)  ON DELETE CASCADE,
+    CONSTRAINT fk_route_comments_member FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Przykładowe dane

@@ -1,11 +1,12 @@
-import { useState, useMemo } from "react";
-import { LuRoute, LuPlus, LuArrowUp, LuClock, LuGitBranch } from "react-icons/lu";
+import { useState, useMemo, useEffect } from "react";
+import { LuRoute, LuPlus, LuArrowUp, LuClock, LuGitBranch, LuThumbsUp, LuMessageSquare, LuCircleCheck } from "react-icons/lu";
 import RouteDetail from "./RouteDetail";
 import RouteCompare from "./RouteCompare";
 import RouteForm from "./RouteForm";
 import { KindBadge, dayLabel } from "./RouteBadges";
 import {
   ROUTE_KINDS, estimateMinutes, formatDistance, formatDuration, formatMeters, versionsLabel,
+  isSelected, voteCount,
 } from "../lib/routes";
 
 const NO_DAY = "none";   // filtr „bez dnia”
@@ -29,19 +30,31 @@ function Sparkline({ values }) {
   );
 }
 
+// Wybrane warianty przypięte na górze, potem po dniu, najnowsze pierwsze
 function sortRoutes(a, b) {
+  if (isSelected(a) !== isSelected(b)) return isSelected(a) ? -1 : 1;
   const da = a.day_number ?? Infinity, db = b.day_number ?? Infinity;
   if (da !== db) return da - db;
   return b.id - a.id;
 }
 
-function RouteCard({ route, versions, members, onOpen }) {
+// Karta grupy tras: pokazuje wybrany wariant (jeśli wybrano wersję) albo trasę główną
+function RouteCard({ route, root, versions, members, onOpen }) {
   const author = members.find(m => m.id === route.created_by_id)?.name;
+  const selected = isSelected(route);
   return (
     <li>
-      <button type="button" className="route-card" onClick={() => onOpen(route.id)}>
+      <button type="button" className={`route-card ${selected ? "selected" : ""}`} onClick={() => onOpen(route.id)}>
+        {selected && (
+          <span className="route-card-selected">
+            <LuCircleCheck size={14} /> Wybrana{route.id !== root.id ? " wersja" : ""}
+          </span>
+        )}
         <div className="route-card-head">
-          <span className="route-card-name">{route.name}</span>
+          <span className="route-card-name">
+            {route.name}
+            {route.id !== root.id && <span className="route-card-parent">wersja trasy {root.name}</span>}
+          </span>
           <span className="route-card-badges">
             <KindBadge kind={route.kind} />
             {route.day_number && <span className="badge badge-outline">{dayLabel(route.day_number)}</span>}
@@ -55,25 +68,44 @@ function RouteCard({ route, versions, members, onOpen }) {
           </div>
           <Sparkline values={route.profile_preview} />
         </div>
-        {(author || versions > 0) && (
-          <div className="route-card-meta">
-            {author && <span>proponuje {author}</span>}
+        <div className="route-card-meta">
+          <span>{author ? `proponuje ${author}` : ""}</span>
+          <span className="route-card-counters">
             {versions > 0 && <span className="route-card-versions"><LuGitBranch size={13} /> {versionsLabel(versions)}</span>}
-          </div>
-        )}
+            <span className="route-card-count" title="Głosy"><LuThumbsUp size={13} /> {voteCount(route)}</span>
+            <span className="route-card-count" title="Komentarze"><LuMessageSquare size={13} /> {route.comment_count ?? 0}</span>
+          </span>
+        </div>
       </button>
     </li>
   );
 }
 
 // Widoki zakładki: lista → szczegóły trasy → porównanie dwóch wariantów / nowa wersja
-export default function Trasy({ projectId, members, routes, onAddRoute, onPatchRoute, onDeleteRoute }) {
+export default function Trasy({
+  projectId, members, routes, onAddRoute, onPatchRoute, onDeleteRoute,
+  onVoteRoute, onSelectRoute, onAddComment, onDeleteComment, openRouteId, onRouteOpened,
+}) {
   const [view, setView]           = useState(null);   // null = lista; { type, … }
   const [showForm, setShowForm]   = useState(false);
   const [filterKind, setFilterKind] = useState(null);
   const [filterDay, setFilterDay]   = useState(null);
 
+  // Otwarcie trasy z karty „Wybrane trasy” w Ekipie
+  useEffect(() => {
+    if (openRouteId == null) return;
+    setView({ type: "detail", id: openRouteId });
+    onRouteOpened();
+  }, [openRouteId, onRouteOpened]);
+
   const roots = useMemo(() => routes.filter(r => r.parent_id == null), [routes]);
+  // Dla każdej trasy głównej: wariant pokazywany na liście (wybrana wersja albo ona sama)
+  const shown = useMemo(() => {
+    const out = {};
+    roots.forEach(r => { out[r.id] = r; });
+    routes.forEach(r => { if (r.parent_id != null && isSelected(r)) out[r.parent_id] = r; });
+    return out;
+  }, [routes, roots]);
   const versionCount = useMemo(() => {
     const out = {};
     routes.forEach(r => { if (r.parent_id != null) out[r.parent_id] = (out[r.parent_id] || 0) + 1; });
@@ -103,6 +135,11 @@ export default function Trasy({ projectId, members, routes, onAddRoute, onPatchR
         onCompare={(a, b) => go({ type: "compare", a, b })}
         onPropose={() => go({ type: "propose", parentId: route.parent_id ?? route.id })}
         onPatch={data => onPatchRoute(route.id, data)}
+        onVote={(memberId, vote) => onVoteRoute(route.id, memberId, vote)}
+        onSelect={selected => onSelectRoute(route.id, selected)}
+        onAddComment={(memberId, body) => onAddComment(route.id, memberId, body)}
+        onDeleteComment={commentId => onDeleteComment(route.id, commentId)}
+        projectId={projectId}
         onDelete={async () => {
           await onDeleteRoute(route.id);
           go(route.parent_id ? { type: "detail", id: route.parent_id } : null);
@@ -139,7 +176,7 @@ export default function Trasy({ projectId, members, routes, onAddRoute, onPatchR
   const filtered = roots
     .filter(r => (filterKind == null || r.kind === filterKind)
       && (filterDay == null || (filterDay === NO_DAY ? !r.day_number : r.day_number === filterDay)))
-    .sort(sortRoutes);
+    .sort((a, b) => sortRoutes(shown[a.id], shown[b.id]));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -189,7 +226,7 @@ export default function Trasy({ projectId, members, routes, onAddRoute, onPatchR
         ) : (
           <ul className="route-list">
             {filtered.map(r => (
-              <RouteCard key={r.id} route={r} versions={versionCount[r.id] || 0} members={members}
+              <RouteCard key={r.id} route={shown[r.id]} root={r} versions={versionCount[r.id] || 0} members={members}
                 onOpen={id => go({ type: "detail", id })} />
             ))}
           </ul>

@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
 import {
   LuChevronLeft, LuDownload, LuPencil, LuTrash2, LuMountain, LuGitBranch, LuGitCompareArrows,
+  LuThumbsUp, LuCircleCheck, LuUsers,
 } from "react-icons/lu";
 import RouteMap from "./RouteMap";
 import ElevationProfile from "./ElevationProfile";
 import ConfirmDialog from "./ConfirmDialog";
 import useTrack from "./useTrack";
+import { useCurrentMember, MemberPicker, RouteDecision, RouteComments } from "./RouteDiscussion";
 import { KindBadge, KIND_ICON, dayLabel } from "./RouteBadges";
 import { formatSize, formatDate } from "../lib/attachments";
 import {
   ROUTE_KINDS, MAX_DAY, gpxUrl, bikeSpeed, estimateMinutes, isVersion, routeGroup, versionsLabel,
   formatDistance, formatDuration, formatMeters, formatGrade, formatDelta, nearestIndex,
+  isSelected, voteCount,
 } from "../lib/routes";
 
 function Stat({ label, value, sub }) {
@@ -134,6 +137,7 @@ function Versions({ group, current, members, onOpen, onCompare, onPropose }) {
             <li key={r.id} className={`route-version ${r.id === current.id ? "current" : ""}`}>
               <div className="route-version-info">
                 <div className="route-version-title">
+                  {isSelected(r) && <span className="badge badge-strong"><LuCircleCheck size={12} /> Wybrana</span>}
                   {isRoot && <span className="badge badge-outline">Oryginał</span>}
                   {r.id === current.id
                     ? <span>{r.name}</span>
@@ -145,6 +149,7 @@ function Versions({ group, current, members, onOpen, onCompare, onPropose }) {
                   {!isRoot && <> ({formatDelta(r.distance_m - root.distance_m, formatDistance)})</>}
                   {" · ↑ "}{formatMeters(r.ascent_m)}
                   {!isRoot && r.ascent_m != null && root.ascent_m != null && <> ({formatDelta(r.ascent_m - root.ascent_m, formatMeters)})</>}
+                  {" · "}<LuThumbsUp size={12} className="inline-icon" /> {voteCount(r)}
                   {author && <> · {author}</>}
                 </div>
               </div>
@@ -164,11 +169,15 @@ function Versions({ group, current, members, onOpen, onCompare, onPropose }) {
   );
 }
 
-export default function RouteDetail({ route, routes, members, onBack, onOpen, onCompare, onPropose, onPatch, onDelete }) {
+export default function RouteDetail({
+  route, routes, members, projectId, onBack, onOpen, onCompare, onPropose, onPatch, onDelete,
+  onVote, onSelect, onAddComment, onDeleteComment,
+}) {
   const { track, error: trackError } = useTrack(route);
   const [active, setActive]     = useState(null);   // dystans w metrach
   const [editing, setEditing]   = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [memberId, setMemberId] = useCurrentMember(projectId, members);
 
   const group = useMemo(() => routeGroup(routes, route), [routes, route]);
   const root = group[0];
@@ -195,7 +204,8 @@ export default function RouteDetail({ route, routes, members, onBack, onOpen, on
       <div className="route-detail-head">
         <h2 className="route-detail-title">{route.name}</h2>
         <div className="route-card-badges">
-          {version && <span className="badge badge-strong"><LuGitBranch size={12} /> Wersja</span>}
+          {isSelected(route) && <span className="badge badge-strong"><LuCircleCheck size={12} /> Wybrana</span>}
+          {version && <span className="badge badge-outline"><LuGitBranch size={12} /> Wersja</span>}
           <KindBadge kind={route.kind} />
           {route.day_number && <span className="badge badge-outline">{dayLabel(route.day_number)}</span>}
         </div>
@@ -228,6 +238,12 @@ export default function RouteDetail({ route, routes, members, onBack, onOpen, on
         <Stat label="Czas (szac.)" value={formatDuration(estimateMinutes(route))} sub={timeSub} />
         <Stat label="Wysokość" value={route.min_ele_m == null ? "—" : `${route.min_ele_m}–${formatMeters(route.max_ele_m)}`} sub="min – max" />
         {route.kind === "bike" && <Stat label="Maks. nachylenie" value={formatGrade(route.max_grade_pct)} sub="na odcinku 100 m" />}
+      </div>
+
+      <div className="card">
+        <div className="card-title"><span><LuUsers size={16} /></span> Decyzja ekipy</div>
+        <MemberPicker id="route-me" members={members} value={memberId} onChange={setMemberId} />
+        <RouteDecision route={route} members={members} memberId={memberId} onVote={onVote} onSelect={onSelect} />
       </div>
 
       <div className="card">
@@ -271,6 +287,9 @@ export default function RouteDetail({ route, routes, members, onBack, onOpen, on
 
       <Versions group={group} current={route} members={members}
         onOpen={onOpen} onCompare={onCompare} onPropose={onPropose} />
+
+      <RouteComments route={route} members={members} memberId={memberId}
+        onAdd={onAddComment} onDelete={onDeleteComment} />
 
       <ConfirmDialog
         isOpen={confirmDelete}

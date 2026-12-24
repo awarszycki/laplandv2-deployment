@@ -59,7 +59,7 @@ ROUTES = [
     {
         "stored": "devseed-kungsleden.gpx", "original": "Kungsleden Abisko-Abiskojaure.gpx",
         "name": "Kungsleden: Abisko → Abiskojaure", "kind": "hike", "day": 1, "speed": None,
-        "author": "@ania", "days_ago": 6,
+        "author": "@ania", "days_ago": 6, "var": "@kungsleden",
         "description": "Pierwszy odcinek Kungsleden doliną Abiskojåkka, łagodnie pod górę. Nocleg w chacie Abiskojaure.",
         "points": track(
             [(68.3497, 18.8306), (68.3363, 18.7905), (68.3194, 18.7247), (68.3021, 18.6587), (68.2908, 18.5875)],
@@ -94,7 +94,7 @@ ROUTES = [
     {
         "stored": "devseed-nuolja-petla.gpx", "original": "Nuolja petla.gpx",
         "name": "Nuolja — pętla północnym zboczem", "kind": "hike", "day": 2, "speed": None,
-        "author": "@michal", "days_ago": 3, "parent": "@nuolja",
+        "author": "@michal", "days_ago": 3, "parent": "@nuolja", "var": "@nuolja_petla",
         "description": "Wejście jak w oryginale, zejście północnym zboczem nad Torneträsk.",
         "change_note": "Zejście inną drogą niż wejście — pętla zamiast tam i z powrotem, więcej widoków na jezioro.",
         "points": track(
@@ -108,7 +108,7 @@ ROUTES = [
     {
         "stored": "devseed-bjorkliden.gpx", "original": "Abisko-Bjorkliden rower.gpx",
         "name": "Rowerem: Abisko → Björkliden i z powrotem", "kind": "bike", "day": 3, "speed": 16,
-        "author": "@ola", "days_ago": 1, "parent": "@riksgransen",
+        "author": "@ola", "days_ago": 1, "parent": "@riksgransen", "var": "@bjorkliden",
         "description": "Krótsza wersja bez pociągu — wracamy tą samą drogą.",
         "change_note": "Tylko do Björkliden i z powrotem: krócej, bez biletów na pociąg i bez pośpiechu.",
         "points": track(
@@ -149,3 +149,29 @@ for r in ROUTES:
     )
     if "var" in r:
         print(f"SET {r['var']} = LAST_INSERT_ID();")
+
+# Głosy, komentarze i wybór (etap 3): dzień 1 i 2 mają wybrany wariant, dzień 3 jeszcze nie
+VOTES = {
+    "@kungsleden":   ["@ania", "@bartek", "@kasia", "@michal"],
+    "@nuolja":       ["@kasia", "@ania"],
+    "@nuolja_petla": ["@michal", "@ola", "@bartek", "@kasia"],
+    "@riksgransen":  ["@bartek"],
+    "@bjorkliden":   ["@ola", "@ania"],
+}
+COMMENTS = [
+    ("@nuolja", "@ania", 3, "Zejście tą samą drogą trochę nudne, ale za to wiemy, czego się spodziewać."),
+    ("@nuolja", "@michal", 3, "Dorzuciłem wersję z pętlą — z północnego zbocza jest najlepszy widok na Torneträsk."),
+    ("@nuolja_petla", "@kasia", 2, "Pętla wygrywa. Tylko sprawdźmy, czy szlak nie jest zamknięty po roztopach."),
+    ("@nuolja_petla", "@ola", 1, "Biorę kijki dla wszystkich chętnych 🙂"),
+    ("@riksgransen", "@ola", 1, "32 km i powrót pociągiem — trzeba by kupić bilety z rowerami. Może krótsza wersja?"),
+]
+SELECTED = ["@kungsleden", "@nuolja_petla"]
+
+for route, members in VOTES.items():
+    for m in members:
+        print(f"INSERT INTO route_votes (route_id, member_id) VALUES ({route}, {m});")
+for route, member, days_ago, body in COMMENTS:
+    print(f"INSERT INTO route_comments (route_id, member_id, body, created_at) VALUES "
+          f"({route}, {member}, {sql_str(body)}, NOW() - INTERVAL {days_ago} DAY);")
+for route in SELECTED:
+    print(f"UPDATE routes SET selected_at = NOW() WHERE id = {route};")
