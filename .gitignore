@@ -6,8 +6,10 @@ frontend/dist/
 *.save
 *.swp
 
-# sekrety (główny .env — na hasła bazy, krok 3e)
+# sekrety (główny .env — na hasła bazy, krok 3e; klucz VITE_MAPY_API_KEY)
 /.env
+# lokalne zmienne Vite (np. frontend/.env.local z kluczem Mapy.com)
+*.local
 
 # lokalne nadpisanie compose (wzór: docker-compose.override.example.yml)
 docker-compose.override.yml

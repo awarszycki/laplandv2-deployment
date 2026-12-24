@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wgrywa dane testowe (backend/seed-dev.sql) do LOKALNEJ bazy w Dockerze.
+# Wgrywa dane testowe (backend/seed-dev.sql + trasy z backend/seed-dev-routes.py) do LOKALNEJ bazy w Dockerze.
 # Tylko do podglądu na maszynie deweloperskiej — nigdy na produkcji.
 set -euo pipefail
 
@@ -32,8 +32,8 @@ if [[ -z "$(db_sql -N -e "SHOW TABLES LIKE 'projects'")" ]]; then
   db_sql < backend/init.sql
 fi
 
-if [[ -z "$(db_sql -N -e "SHOW TABLES LIKE 'attachments'")" ]]; then
-  echo "Brak tabeli attachments — wgrywam migracje z backend/migrate.sql."
+if [[ -z "$(db_sql -N -e "SHOW TABLES LIKE 'attachments'")" || -z "$(db_sql -N -e "SHOW TABLES LIKE 'routes'")" ]]; then
+  echo "Brak tabeli attachments lub routes — wgrywam migracje z backend/migrate.sql."
   db_sql < backend/migrate.sql
 fi
 
@@ -105,5 +105,8 @@ PYGEN
 )"
 
 awk '{ printf "UPDATE attachments SET size_bytes = %d WHERE stored_name = '\''%s'\'';\n", $2, $1 }' <<< "$sizes" | db_sql
+
+# Przykładowe trasy GPX (pliki → attachments_data/routes, SQL ze statystykami z gpx.py)
+docker compose exec -T lapland_backend python - < backend/seed-dev-routes.py | db_sql
 
 echo "Gotowe: projekt „[DEV] Testowy wyjazd” wgrany do lokalnej bazy."

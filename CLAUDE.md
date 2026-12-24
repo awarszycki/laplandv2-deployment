@@ -1,36 +1,40 @@
 # CLAUDE.md — Lapland v2 (lapplanner.tech)
 
-Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): projekty (wyjazdy), ekipa, wspólne finanse z rozliczeniem długów, ekwipunek osobisty i wspólny (z wagą i statusem spakowania), załączniki (bilety, rezerwacje) dla uczestników. **Interfejs aplikacji jest po polsku.**
+Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): projekty (wyjazdy), ekipa, wspólne finanse z rozliczeniem długów, ekwipunek osobisty i wspólny (z wagą i statusem spakowania), załączniki (bilety, rezerwacje) dla uczestników, propozycje tras z plików GPX (mapa, statystyki, profil wysokości). **Interfejs aplikacji jest po polsku.**
 
 ## Stack
 
-- **Frontend:** React 18 + Vite 5 (JS/JSX, bez TypeScriptu), ikony `react-icons`. Brak routera — `App.jsx` przełącza między `ProjectSelector` a `Dashboard`.
+- **Frontend:** React 18 + Vite 5 (JS/JSX, bez TypeScriptu), ikony `react-icons`, mapy `leaflet` + `react-leaflet` 4 (v5 wymaga Reacta 19). Brak routera — `App.jsx` przełącza między `ProjectSelector` a `Dashboard`.
 - **Serwer statyczny / reverse proxy:** Caddy 2 (w obrazie frontendu) — serwuje `dist`, proxy `/api/*` i `/health` do backendu, Basic Auth na całą aplikację.
-- **Backend:** Python 3.12, FastAPI + uvicorn, `aiomysql` (surowy SQL, bez ORM), Pydantic 2, `python-multipart` (upload plików). Cały backend w jednym pliku `backend/main.py`.
+- **Backend:** Python 3.12, FastAPI + uvicorn, `aiomysql` (surowy SQL, bez ORM), Pydantic 2, `python-multipart` (upload plików), `defusedxml` (bezpieczne parsowanie GPX). Endpointy w `backend/main.py`, czysta logika GPX w `backend/gpx.py`.
 - **Baza:** MariaDB 11 (wolumen `mariadb_data`).
-- **Pliki załączników:** wolumen `attachments_data` zamontowany w backendzie pod `/data/attachments` (zmienna `ATTACHMENTS_DIR`).
+- **Pliki załączników i tras:** wolumen `attachments_data` zamontowany w backendzie pod `/data/attachments` (zmienna `ATTACHMENTS_DIR`); pliki GPX w podkatalogu `routes/`.
+- **Kafelki map:** Mapy.com (REST API, klucz `VITE_MAPY_API_KEY` wpisywany do JS przy buildzie), zapasowo OpenTopoMap.
 - **Orkiestracja:** Docker Compose (3 usługi: `lapland_backend`, `lapland_frontend`, `db`).
 
 ## Struktura katalogów
 
 ```
 .
-├── docker-compose.yml        # 3 usługi; tylko frontend wystawiony (port 3030 → 80); wolumeny mariadb_data, attachments_data
+├── docker-compose.yml        # 3 usługi; tylko frontend wystawiony (port 3030 → 80); wolumeny mariadb_data, attachments_data; build arg VITE_MAPY_API_KEY
 ├── docker-compose.override.example.yml  # lokalnie: backend na 127.0.0.1:8000 (kopiuj do docker-compose.override.yml)
 ├── .github/pull_request_template.md     # szablon opisu PR (checklista + „Do zrobienia na serwerze”)
-├── scripts/seed-dev.sh       # dane testowe do LOKALNEJ bazy i przykładowe pliki załączników
+├── scripts/seed-dev.sh       # dane testowe do LOKALNEJ bazy, przykładowe pliki załączników i trasy GPX
 ├── README.md                 # stara instrukcja wdrożenia (częściowo nieaktualna, np. lista endpointów)
 ├── backend/
-│   ├── main.py               # FastAPI: endpointy /api/projects, /api/members, /api/expenses, /api/gear, /api/shared_gear, /api/attachments
+│   ├── main.py               # FastAPI: endpointy /api/projects, /api/members, /api/expenses, /api/gear, /api/shared_gear, /api/attachments, /api/routes
+│   ├── gpx.py                # parsowanie GPX, wygładzanie wysokości, statystyki trasy — bez FastAPI i bazy
 │   ├── init.sql              # schemat + dane startowe (uruchamiany tylko przy pustym wolumenie)
 │   ├── migrate.sql           # migracje dla istniejącej bazy — tu dopisujemy zmiany schematu
 │   ├── seed-dev.sql          # projekt „[DEV] Testowy wyjazd” (tylko lokalnie, przez scripts/seed-dev.sh)
+│   ├── seed-dev-routes.py    # generuje przykładowe trasy GPX + SQL (uruchamiany w kontenerze przez seed-dev.sh)
 │   ├── requirements.txt
 │   └── Dockerfile
 └── frontend/
-    ├── Dockerfile            # wieloetapowy: node:22-alpine (npm ci + build) → caddy:2-alpine
+    ├── Dockerfile            # wieloetapowy: node:22-alpine (npm ci + build, ARG VITE_MAPY_API_KEY) → caddy:2-alpine
     ├── Caddyfile             # Basic Auth + routing + limit body /api/* 11MB; NIE zmieniać bez pytania
     ├── .env                  # VITE_API_URL=/api (bez sekretów)
+    ├── .env.local            # tylko lokalnie, w .gitignore: VITE_MAPY_API_KEY=… (opcjonalnie)
     ├── vite.config.js
     ├── index.html
     └── src/
@@ -39,19 +43,27 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         ├── lib/
         │   ├── finance.js        # czysta logika rozliczeń (salda, kto komu ile, szczegóły kosztów osoby) — bez Reacta
         │   ├── attachments.js    # kategorie, dozwolone typy, formatowanie, URL-e plików — bez Reacta
+        │   ├── routes.js         # trasy: rodzaje, szacowanie czasu, nachylenie, formatowanie — bez Reacta
+        │   ├── mapTiles.js       # warstwy Mapy.com / OpenTopoMap, atrybucja, sprawdzenie klucza
+        │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
         │   └── colors.js         # wybór koloru avatara (tokeny --c-1…--c-8 w App.css)
         └── components/
             ├── ProjectSelector.jsx, DeleteProjectDialog.jsx, ConfirmDialog.jsx
-            ├── Dashboard.jsx     # ładuje dane projektu, trzyma handlery CRUD; zakładki Ekipa / Finanse / Ekwipunek / Pliki
+            ├── Dashboard.jsx     # ładuje dane projektu, trzyma handlery CRUD; zakładki Ekipa / Finanse / Ekwipunek / Pliki / Trasy
             ├── Ekipa.jsx         # uczestnicy (+ rozwijana lista plików uczestnika)
             ├── Finanse.jsx, FinanceManager.jsx  # wydatki i podział
             ├── MemberExpenseDialog.jsx          # szczegóły kosztów osoby (klik w bilans)
             ├── Ekwipunek.jsx     # ekwipunek osobisty i wspólny
             ├── Pliki.jsx         # dodawanie załączników (plik / aparat) + lista wyprawy z filtrami
-            └── AttachmentList.jsx               # wspólna lista załączników (podgląd, pobieranie, usuwanie)
+            ├── AttachmentList.jsx               # wspólna lista załączników (podgląd, pobieranie, usuwanie)
+            ├── Trasy.jsx         # zakładka Trasy (ładowana leniwie): lista kart, filtry, formularz GPX
+            ├── RouteDetail.jsx   # szczegóły trasy: mapa, statystyki, profil, edycja, pobranie GPX
+            ├── RouteMap.jsx      # mapa Leaflet: warstwy, fallback, blokada gestów, start/meta
+            ├── ElevationProfile.jsx             # profil wysokości (SVG), zsynchronizowany z mapą
+            └── RouteBadges.jsx   # odznaka rodzaju trasy, etykieta dnia
 ```
 
-Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`, `attachments` mają `project_id` (FK do `projects`, `ON DELETE CASCADE`); endpointy GET przyjmują `?project_id=`.
+Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`, `attachments`, `routes` mają `project_id` (FK do `projects`, `ON DELETE CASCADE`); endpointy GET przyjmują `?project_id=`.
 
 ## Moduły
 
@@ -76,6 +88,26 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **UI:** zakładka „Pliki” (`Pliki.jsx`: formularz z „Wybierz plik” i „Zrób zdjęcie” — `capture="environment"`, filtry po osobie i kategorii) oraz statystyka „Pliki” przy uczestniku w Ekipie (jego pliki + „dla wszystkich”). Ostatnio wybrany „Dodaje” w `localStorage` (`lapland.uploader.{projectId}`).
 - **Kopia zapasowa:** `lapland-deploy` robi dump bazy; kopię wolumenu `attachments_data` (np. `tar` przez kontener `alpine`) dokłada właściciel.
 
+### Trasy (propozycje tras GPX)
+
+- Uczestnik wgrywa GPX (np. eksport z Mapy.com) z nazwą, opisem, rodzajem `hike` / `bike` (Pieszo / Rower), opcjonalnym dniem/etapem (1–30) i autorem (`created_by_id`). Etap 1 z 3 (dalej: wersje i porównanie, komentarze/głosy/wybór).
+- **Tabela `routes`** (w `init.sql` i `migrate.sql`): metadane pliku (`original_name`, `stored_name` UUID + `.gpx`, `size_bytes`) i **statystyki policzone przy wgraniu**: `distance_m`, `ascent_m`, `descent_m`, `min_ele_m`, `max_ele_m`, `max_grade_pct`, `point_count`, `profile_preview` (JSON, ~60 wysokości do miniatury na liście). Pola wysokości są `NULL`, gdy GPX nie ma `<ele>`. `avg_speed_kmh` (rower; `NULL` → 18 km/h). FK: `project_id` → `projects` `CASCADE`, `created_by_id` → `members` `SET NULL` (usuwanie uczestnika nie jest blokowane).
+- **Pliki** w `attachments_data/routes/` (`ROUTES_DIR` w `main.py`), tak jak załączniki: tylko przez API, ścieżka tylko ze `stored_name`. Pliki są niezmienne — edycja zmienia tylko metadane.
+- **Endpointy:**
+  - `GET /api/routes?project_id=` — lista ze statystykami (bez punktów).
+  - `POST /api/routes` — multipart: `project_id`, `name` (1–120), `kind`, `description` (≤ 2000), `day_number`, `avg_speed_kmh` (3–60), `created_by_id`, `file`. Błędy: 422 (pola), 404 (projekt), 415 (nie `.gpx` / niepoprawny GPX / brak punktów), 413 (> 5 MB).
+  - `GET /api/routes/{id}/track` — `{line: [[lat, lon]…] (≤ 4000), profile: [[dystans_m, wysokość, lat, lon]…] (≤ 1500)}`; liczone z pliku, wynik w `lru_cache`.
+  - `GET /api/routes/{id}/gpx` — pobranie (`attachment`, `application/gpx+xml`, `nosniff`).
+  - `PATCH /api/routes/{id}` — `name`, `description`, `kind`, `day_number`, `avg_speed_kmh`.
+  - `DELETE /api/routes/{id}` — najpierw wiersz, potem plik. `DELETE /api/projects/{id}` usuwa też pliki tras.
+- **Walidacja GPX (`gpx.py`):** `defusedxml` (blokuje encje / DTD), główny element `<gpx>`, ≥ 2 punkty `trkpt` (albo `rtept`, gdy brak śladu) z poprawnymi `lat`/`lon`. Upload strumieniowany do `.part`, analiza w wątku.
+- **Statystyki:** dystans z haversine; wysokość próbkowana co 20 m, wygładzona średnią ruchomą 100 m, podejścia/zejścia z histerezą 5 m (szum GPS nie zawyża sumy); maks. nachylenie na odcinkach 100 m. Stałe na górze `gpx.py`.
+- **Czas (frontend, `lib/routes.js`):** pieszo norma DIN 33466 (4 km/h, 300 m/h w górę, 500 m/h w dół; większa wartość + połowa mniejszej), rower `dystans / avg_speed_kmh`.
+- **Limity:** 5 MB (`MAX_ROUTE_BYTES` w `main.py` i `lib/routes.js`); mieści się w limicie Caddy 11 MB.
+- **UI:** zakładka „Trasy” (piąta, `React.lazy` — Leaflet tylko tam). Lista kart (nazwa, odznaka rodzaju, dzień, dystans, podejścia, czas, miniatura profilu), filtry rodzaj/dzień, sortowanie po dniu. Szczegóły: mapa (na telefonie 50vh), kafelki statystyk, profil wysokości (SVG; przesuwanie po profilu pokazuje punkt na mapie; rower — kolory pasm nachylenia z `GRADE_BANDS`), opis, „Pobierz GPX”, edycja, usuwanie. „Proponuje” korzysta z tego samego `localStorage` co „Dodaje” w Plikach (`lib/identity.js`).
+- **Mapa (`RouteMap.jsx`, `lib/mapTiles.js`):** Mapy.com mapset `outdoor` (domyślnie, retina `256@2x`) i `winter` (bez retina), URL `https://api.mapy.com/v1/maptiles/{mapset}/256/{z}/{x}/{y}?apikey=…`. Wymagane: logo Mapy.com (klikalne → mapy.com, ≥ 30 px, z `api.mapy.com/img/api/logo.svg`) i „© Seznam.cz a.s. a další” → `api.mapy.com/copyright`. Warunki: zakaz cache'owania/proxy kafelków; 250 000 kafelków/mies. darmowo, po wyczerpaniu usługa stoi do końca miesiąca. Przy złym kluczu API zwraca 403 **z obrazkiem PNG** (Leaflet nie zgłasza błędu), więc `checkMapy()` raz na sesję pobiera jeden kafelek; brak klucza / błąd → **OpenTopoMap** (CC-BY-SA, maks. zoom 17, bez gwarancji, bez masowego pobierania) z dopiskiem „Mapa zastępcza”. Na ekranach dotykowych mapa zablokowana do dotknięcia (nie przechwytuje przewijania); na komputerze zoom kółkiem po kliknięciu.
+- **Klucz Mapy.com:** w panelu Mapy.com ogranicz go do Referer `lapplanner.tech` i `localhost:*` — trafia do JS w przeglądarce (za Basic Auth). Produkcja: `VITE_MAPY_API_KEY=…` w głównym `.env` obok `docker-compose.yml` → `build.args` → `ARG` w `frontend/Dockerfile`. Lokalnie: `frontend/.env.local`. Bez klucza wszystko działa na OpenTopoMap.
+
 ## Uruchomienie lokalne
 
 Frontend (dev server Vite, http://localhost:5173):
@@ -85,6 +117,8 @@ cd frontend
 npm install
 npm run dev
 ```
+
+Opcjonalnie klucz Mapy.com: `frontend/.env.local` z `VITE_MAPY_API_KEY=…` (w `.gitignore`); bez niego mapy tras używają OpenTopoMap.
 
 Frontend woła względne ścieżki `/api/...`. W `npm run dev` Vite przekazuje `/api` i `/health` na lokalny backend `http://127.0.0.1:8000` (`server.proxy` w `vite.config.js`) — nigdy na produkcję. Backend musi więc działać lokalnie na porcie 8000. Alternatywnie uruchom cały stack w Dockerze:
 
@@ -109,7 +143,7 @@ cd frontend && npm run dev       # http://localhost:5173, /api → lokalny backe
 scripts/seed-dev.sh              # po `docker compose up -d` z override
 ```
 
-Wgrywa `backend/seed-dev.sql` do **lokalnej** bazy: projekt „[DEV] Testowy wyjazd” (5 osób, wydatki, ekwipunek we wszystkich kategoriach, sprzęt wspólny, 5 załączników). Przykładowe pliki (`devseed-*.pdf/png/docx`) generuje w kontenerze backendu do wolumenu `attachments_data`; gdy brak tabeli `attachments`, najpierw wgrywa `migrate.sql`. Można uruchamiać wielokrotnie — poprzedni projekt testowy jest usuwany. Przy pustej bazie najpierw wgrywa schemat z `init.sql`. Skrypt przerywa, jeśli nie ma `docker-compose.override.yml`, ustawiony jest `DOCKER_HOST` albo kontekst Dockera nie jest `default`. Hasło bazy bierze z wnętrza kontenera. **Nigdy nie uruchamiać na produkcji.**
+Wgrywa `backend/seed-dev.sql` do **lokalnej** bazy: projekt „[DEV] Testowy wyjazd” (5 osób, wydatki, ekwipunek we wszystkich kategoriach, sprzęt wspólny, 5 załączników, 3 trasy GPX: piesze Kungsleden i Nuolja oraz rowerowa Abisko → Riksgränsen). Przykładowe pliki (`devseed-*.pdf/png/docx`) generuje w kontenerze backendu do wolumenu `attachments_data`; trasy (`devseed-*.gpx`, z szumem wysokości do testu wygładzania) generuje `backend/seed-dev-routes.py` do `attachments_data/routes`, statystyki liczy ten sam `gpx.py` co przy wgraniu. Gdy brak tabeli `attachments` lub `routes`, najpierw wgrywa `migrate.sql`. Można uruchamiać wielokrotnie — poprzedni projekt testowy jest usuwany. Przy pustej bazie najpierw wgrywa schemat z `init.sql`. Skrypt przerywa, jeśli nie ma `docker-compose.override.yml`, ustawiony jest `DOCKER_HOST` albo kontekst Dockera nie jest `default`. Hasło bazy bierze z wnętrza kontenera. **Nigdy nie uruchamiać na produkcji.**
 
 Healthcheck: `GET /health` (backend; sprawdza też połączenie z bazą, 503 gdy baza niedostępna).
 
@@ -118,6 +152,7 @@ Healthcheck: `GET /health` (backend; sprawdza też połączenie z bazą, 503 gdy
 - Sprawdzenie builda frontendu (wymagane przed commitem): `cd frontend && npm run build` → wynik w `frontend/dist`.
 - Produkcyjnie frontend jest budowany **w Dockerze** (wieloetapowy `frontend/Dockerfile`: `npm ci` + `vite build`, potem same pliki statyczne do obrazu Caddy). Dlatego **nie commitujemy `node_modules` ani `dist`** (są w `.gitignore` i `.dockerignore`).
 - Obrazy: `docker compose build` (lub `up -d --build`).
+- Klucz Mapy.com wchodzi do JS przy buildzie (`build.args` → `ARG VITE_MAPY_API_KEY`). Zmiana klucza wymaga przebudowy frontendu. Pliki `.env*.local` są w `frontend/.dockerignore`, więc lokalny klucz nie trafia do obrazu.
 
 ## Produkcja i wdrożenie
 
@@ -126,7 +161,8 @@ Healthcheck: `GET /health` (backend; sprawdza też połączenie z bazą, 503 gdy
 - Cała aplikacja (frontend + API) jest za **Basic Auth w Caddy** (`frontend/Caddyfile`).
 - **Wdrożenie:** merge do `main`, potem na laptopie właściciel uruchamia `lapland-deploy` (kopia zapasowa bazy, `git pull`, `docker compose up -d --build`, test, powiadomienie ntfy). **Claude nigdy nie uruchamia `lapland-deploy`.**
 - Migracje na produkcji uruchamia właściciel ręcznie — **tylko nowy fragment SQL z danego PR, nie cały `migrate.sql`**, i **przed** `lapland-deploy` (nowy kod może już odpytywać nową tabelę/kolumnę), np. `docker exec -i lapland_db sh -c 'mariadb -u root -p"$MYSQL_ROOT_PASSWORD" lapland' < fragment.sql`.
-- Na produkcji wykonane migracje: kolumna `expenses.created_at`, tabela `attachments` (2026-12-24).
+- Na produkcji wykonane migracje: kolumna `expenses.created_at`, tabela `attachments` (2026-12-24). Do wykonania (PR trasy-1-gpx): tabela `routes`.
+- Zmienne w głównym `.env` na serwerze (nie w repo): `VITE_MAPY_API_KEY` (klucz Mapy.com; brak → OpenTopoMap).
 
 ## Zasady pracy
 

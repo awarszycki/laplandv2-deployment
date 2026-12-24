@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import Ekipa      from "./Ekipa";
 import Finanse    from "./Finanse";
 import Ekwipunek  from "./Ekwipunek";
 import Pliki      from "./Pliki";
+
+// Mapa (Leaflet) ładowana dopiero po wejściu w zakładkę
+const Trasy = lazy(() => import("./Trasy"));
 
 const ICONS = {
   ekipa: (
@@ -29,6 +32,14 @@ const ICONS = {
         d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
     </svg>
   ),
+  trasy: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <circle cx="6" cy="19" r="3" strokeWidth="2" />
+      <circle cx="18" cy="5" r="3" strokeWidth="2" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
+        d="M9 19h8.5a3.5 3.5 0 000-7h-11a3.5 3.5 0 010-7H15" />
+    </svg>
+  ),
 };
 
 const TABS = [
@@ -36,6 +47,7 @@ const TABS = [
   { id: "finanse",   label: "Finanse",   icon: ICONS.finanse },
   { id: "ekwipunek", label: "Ekwipunek", icon: ICONS.ekwipunek },
   { id: "pliki",     label: "Pliki",     icon: ICONS.pliki },
+  { id: "trasy",     label: "Trasy",     icon: ICONS.trasy },
 ];
 
 function gearByMemberAndCategory(rawItems) {
@@ -55,6 +67,7 @@ export default function Dashboard({ project, onBack }) {
   const [gearItems, setGearItems]   = useState([]);
   const [sharedGear, setSharedGear] = useState([]);
   const [attachments, setAttachments] = useState([]);
+  const [routes, setRoutes]         = useState([]);
   const [loading, setLoading]       = useState(true);
 
   const normalizeExpenses = useCallback((rawExpenses) => {
@@ -85,12 +98,14 @@ export default function Dashboard({ project, onBack }) {
       fetch(`/api/gear?project_id=${pid}`).then(r => r.json()).catch(() => []),
       fetch(`/api/shared_gear?project_id=${pid}`).then(r => r.json()).catch(() => []),
       fetch(`/api/attachments?project_id=${pid}`).then(r => r.ok ? r.json() : []).catch(() => []),
-    ]).then(([m, e, g, sg, att]) => {
+      fetch(`/api/routes?project_id=${pid}`).then(r => r.ok ? r.json() : []).catch(() => []),
+    ]).then(([m, e, g, sg, att, rt]) => {
       setMembers(m);
       setExpenses(normalizeExpenses(e));
       setGearItems(g);
       setSharedGear(sg);
       setAttachments(att);
+      setRoutes(rt);
       setLoading(false);
     }).catch(err => {
       console.error(err);
@@ -260,6 +275,43 @@ export default function Dashboard({ project, onBack }) {
     if (res.ok || res.status === 404) setAttachments(prev => prev.filter(a => a.id !== id));
   }, []);
 
+  // ── routes ─────────────────────────────────────────────────────────
+  // Rzucają Error z komunikatem z backendu — formularze go wyświetlają.
+  const handleAddRoute = useCallback(async (formData) => {
+    let res;
+    try {
+      res = await fetch("/api/routes", { method: "POST", body: formData });
+    } catch {
+      throw new Error("Brak połączenia z serwerem — spróbuj ponownie");
+    }
+    if (!res.ok) {
+      if (res.status === 413) throw new Error("Plik jest za duży (limit 5 MB)");
+      const body = await res.json().catch(() => null);
+      throw new Error(typeof body?.detail === "string" ? body.detail : "Nie udało się dodać trasy");
+    }
+    const route = await res.json();
+    setRoutes(prev => [route, ...prev]);
+  }, []);
+
+  const handlePatchRoute = useCallback(async (id, data) => {
+    const res = await fetch(`/api/routes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const body = await res?.json().catch(() => null);
+      throw new Error(typeof body?.detail === "string" ? body.detail : "Nie udało się zapisać zmian");
+    }
+    const route = await res.json();
+    setRoutes(prev => prev.map(r => r.id === id ? route : r));
+  }, []);
+
+  const handleDeleteRoute = useCallback(async (id) => {
+    const res = await fetch(`/api/routes/${id}`, { method: "DELETE" });
+    if (res.ok || res.status === 404) setRoutes(prev => prev.filter(r => r.id !== id));
+  }, []);
+
   const myGear = gearByMemberAndCategory(gearItems);
 
   if (loading) {
@@ -354,6 +406,18 @@ export default function Dashboard({ project, onBack }) {
             onAddAttachment={handleAddAttachment}
             onDeleteAttachment={handleDeleteAttachment}
           />
+        )}
+        {tab === "trasy" && (
+          <Suspense fallback={<div className="empty-state"><div className="spinner mx-auto" /></div>}>
+            <Trasy
+              projectId={project.id}
+              members={members}
+              routes={routes}
+              onAddRoute={handleAddRoute}
+              onPatchRoute={handlePatchRoute}
+              onDeleteRoute={handleDeleteRoute}
+            />
+          </Suspense>
         )}
       </main>
 

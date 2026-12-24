@@ -6,24 +6,15 @@ import {
   ATTACHMENT_CATEGORIES, ACCEPT_FILES, MAX_ATTACHMENT_BYTES,
   hasAllowedExtension, formatSize, attachmentsForMember,
 } from "../lib/attachments";
+import { loadCurrentMember, saveCurrentMember } from "../lib/identity";
 
 const ALL = "all";   // „dla wszystkich” w formularzu i filtrze
-
-function loadUploader(projectId) {
-  try { return localStorage.getItem(`lapland.uploader.${projectId}`) || ""; } catch { return ""; }
-}
-function saveUploader(projectId, id) {
-  try { localStorage.setItem(`lapland.uploader.${projectId}`, id); } catch { /* brak pamięci przeglądarki */ }
-}
 
 export default function Pliki({ projectId, members, attachments, onAddAttachment, onDeleteAttachment }) {
   const [owner, setOwner]             = useState(ALL);
   const [category, setCategory]       = useState("ticket");
   const [description, setDescription] = useState("");
-  const [uploaderId, setUploaderId]   = useState(() => {
-    const saved = loadUploader(projectId);
-    return members.some(m => String(m.id) === saved) ? saved : "";
-  });
+  const [uploaderId, setUploaderId]   = useState(() => loadCurrentMember(projectId, members));
   const [file, setFile]               = useState(null);
   const [error, setError]             = useState("");
   const [saving, setSaving]           = useState(false);
@@ -49,7 +40,7 @@ export default function Pliki({ projectId, members, attachments, onAddAttachment
 
   function changeUploader(id) {
     setUploaderId(id);
-    saveUploader(projectId, id);
+    saveCurrentMember(projectId, id);
   }
 
   async function submit() {

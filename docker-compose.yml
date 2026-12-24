@@ -24,7 +24,11 @@ services:
       - db
 
   lapland_frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      # Klucz Mapy.com (kafelki tras) — z głównego .env, nie z repo; pusty → OpenTopoMap
+      args:
+        VITE_MAPY_API_KEY: ${VITE_MAPY_API_KEY:-}
     container_name: lapland_frontend
     restart: unless-stopped
     # Frontend (Caddy) to jedyny punkt wejścia wystawiony na zewnątrz.
