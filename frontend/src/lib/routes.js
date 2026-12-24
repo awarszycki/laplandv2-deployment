@@ -91,3 +91,32 @@ export function nearestIndex(profile, distance) {
   if (lo > 0 && distance - profile[lo - 1][0] < profile[lo][0] - distance) return lo - 1;
   return lo;
 }
+
+// ── Wersje i porównanie ────────────────────────────────────────────
+
+// Kolory porównywanych tras (sprawdzone walidatorem palety na ciemnym tle);
+// trasa B ma dodatkowo linię przerywaną, żeby nie rozróżniać ich tylko kolorem
+export const COMPARE_COLORS = ["#3f87d8", "#d9711f"];
+
+export const isVersion = route => route.parent_id != null;
+
+// Trasa główna i jej wersje (od najstarszej); wersje są zawsze podpięte pod trasę główną
+export function routeGroup(routes, route) {
+  const rootId = route.parent_id ?? route.id;
+  const root = routes.find(r => r.id === rootId);
+  const versions = routes.filter(r => r.parent_id === rootId).sort((a, b) => a.id - b.id);
+  return root ? [root, ...versions] : versions;
+}
+
+export function versionsLabel(count) {
+  if (count === 1) return "1 wersja";
+  const last = count % 10, lastTwo = count % 100;
+  return `${count} ${last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? "wersje" : "wersji"}`;
+}
+
+// Różnica ze znakiem: „+1,2 km”, „−80 m”, „±0 m”
+export function formatDelta(diff, format) {
+  if (diff == null || Number.isNaN(diff)) return "—";
+  if (Math.abs(diff) < 1e-9) return `±${format(0)}`;
+  return `${diff > 0 ? "+" : "−"}${format(Math.abs(diff))}`;
+}

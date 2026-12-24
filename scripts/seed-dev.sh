@@ -32,8 +32,9 @@ if [[ -z "$(db_sql -N -e "SHOW TABLES LIKE 'projects'")" ]]; then
   db_sql < backend/init.sql
 fi
 
-if [[ -z "$(db_sql -N -e "SHOW TABLES LIKE 'attachments'")" || -z "$(db_sql -N -e "SHOW TABLES LIKE 'routes'")" ]]; then
-  echo "Brak tabeli attachments lub routes — wgrywam migracje z backend/migrate.sql."
+if [[ -z "$(db_sql -N -e "SHOW TABLES LIKE 'attachments'")" || -z "$(db_sql -N -e "SHOW TABLES LIKE 'routes'")" \
+      || -z "$(db_sql -N -e "SHOW COLUMNS FROM routes LIKE 'parent_id'")" ]]; then
+  echo "Brak tabeli attachments / routes lub kolumny routes.parent_id — wgrywam migracje z backend/migrate.sql."
   db_sql < backend/migrate.sql
 fi
 

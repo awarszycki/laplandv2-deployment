@@ -69,7 +69,7 @@ ROUTES = [
     {
         "stored": "devseed-nuolja.gpx", "original": "Nuolja szczyt.gpx",
         "name": "Nuolja — wejście na szczyt", "kind": "hike", "day": 2, "speed": None,
-        "author": "@kasia", "days_ago": 4,
+        "author": "@kasia", "days_ago": 4, "var": "@nuolja",
         "description": "Z Abisko turiststation na szczyt Nuolja i z powrotem tą samą drogą. Widok na Lapporten.",
         "points": track(
             [(68.3578, 18.7834), (68.3530, 18.7600), (68.3560, 18.7350), (68.3610, 18.7150), (68.3640, 18.6950),
@@ -81,7 +81,7 @@ ROUTES = [
     {
         "stored": "devseed-riksgransen.gpx", "original": "Abisko-Riksgransen rower.gpx",
         "name": "Rowerem: Abisko → Riksgränsen", "kind": "bike", "day": 3, "speed": 16,
-        "author": "@bartek", "days_ago": 2,
+        "author": "@bartek", "days_ago": 2, "var": "@riksgransen",
         "description": "Wzdłuż Torneträsk drogą E10 aż do granicy z Norwegią. Powrót pociągiem.",
         "points": track(
             [(68.3495, 18.8303), (68.3780, 18.7500), (68.4089, 18.6800), (68.4210, 18.5200),
@@ -90,12 +90,40 @@ ROUTES = [
             step_m=25, wiggle_m=40,
         ),
     },
+    # Wersje (etap 2): podpięte pod trasę główną, rodzaj i dzień dziedziczą
+    {
+        "stored": "devseed-nuolja-petla.gpx", "original": "Nuolja petla.gpx",
+        "name": "Nuolja — pętla północnym zboczem", "kind": "hike", "day": 2, "speed": None,
+        "author": "@michal", "days_ago": 3, "parent": "@nuolja",
+        "description": "Wejście jak w oryginale, zejście północnym zboczem nad Torneträsk.",
+        "change_note": "Zejście inną drogą niż wejście — pętla zamiast tam i z powrotem, więcej widoków na jezioro.",
+        "points": track(
+            [(68.3578, 18.7834), (68.3530, 18.7600), (68.3560, 18.7350), (68.3610, 18.7150), (68.3640, 18.6950),
+             (68.3700, 18.7080), (68.3720, 18.7350), (68.3690, 18.7600), (68.3620, 18.7800), (68.3578, 18.7834)],
+            lambda f: 385 + 780 * math.sin(f / 0.44 * math.pi / 2) ** 1.2 if f < 0.44
+            else 385 + 780 * (1 - (f - 0.44) / 0.56) ** 1.1,
+            wiggle_m=15,
+        ),
+    },
+    {
+        "stored": "devseed-bjorkliden.gpx", "original": "Abisko-Bjorkliden rower.gpx",
+        "name": "Rowerem: Abisko → Björkliden i z powrotem", "kind": "bike", "day": 3, "speed": 16,
+        "author": "@ola", "days_ago": 1, "parent": "@riksgransen",
+        "description": "Krótsza wersja bez pociągu — wracamy tą samą drogą.",
+        "change_note": "Tylko do Björkliden i z powrotem: krócej, bez biletów na pociąg i bez pośpiechu.",
+        "points": track(
+            [(68.3495, 18.8303), (68.3780, 18.7500), (68.4089, 18.6800), (68.3780, 18.7500), (68.3495, 18.8303)],
+            lambda f: 390 + 120 * math.sin(f * math.pi) + 20 * math.sin(f * math.pi * 6),
+            step_m=25, wiggle_m=40,
+        ),
+    },
 ]
 
 os.makedirs(ROUTES_DIR, exist_ok=True)
 print("SET NAMES utf8mb4;")
 print("SET @p = (SELECT id FROM projects WHERE name = '[DEV] Testowy wyjazd');")
-for var, name in (("@ania", "Ania"), ("@bartek", "Bartek"), ("@kasia", "Kasia")):
+for var, name in (("@ania", "Ania"), ("@bartek", "Bartek"), ("@kasia", "Kasia"),
+                  ("@michal", "Michał"), ("@ola", "Ola")):
     print(f"SET {var} = (SELECT id FROM members WHERE project_id = @p AND name = '{name}');")
 
 for r in ROUTES:
@@ -104,7 +132,8 @@ for r in ROUTES:
         f.write(to_gpx(r["name"], r["points"]))
     st = gpx.analyze(gpx.read_points(path))["stats"]
     values = [
-        "@p", r["author"], sql_str(r["kind"]), sql_str(r["name"]), sql_str(r["description"]),
+        "@p", r.get("parent", "NULL"), r["author"], sql_str(r["kind"]), sql_str(r["name"]),
+        sql_str(r["description"]), sql_str(r.get("change_note")),
         sql_str(r["day"]), sql_str(r["speed"]), sql_str(r["original"]), sql_str(r["stored"]),
         str(os.path.getsize(path)),
         *(sql_str(st[k]) for k in ("distance_m", "ascent_m", "descent_m", "min_ele_m",
@@ -113,8 +142,10 @@ for r in ROUTES:
         f"NOW() - INTERVAL {r['days_ago']} DAY",
     ]
     print(
-        "INSERT INTO routes (project_id, created_by_id, kind, name, description, day_number, "
+        "INSERT INTO routes (project_id, parent_id, created_by_id, kind, name, description, change_note, day_number, "
         "avg_speed_kmh, original_name, stored_name, size_bytes, distance_m, ascent_m, descent_m, "
         "min_ele_m, max_ele_m, max_grade_pct, point_count, profile_preview, created_at) VALUES ("
         + ", ".join(values) + ");"
     )
+    if "var" in r:
+        print(f"SET {r['var']} = LAST_INSERT_ID();")

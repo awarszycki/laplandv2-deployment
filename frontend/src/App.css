@@ -1355,3 +1355,80 @@ a.btn { text-decoration: none; }
 .elevation-legend-title { color: var(--text-faint); }
 .elevation-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .elevation-legend-item i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+
+/* Trasy — wersje i porównanie */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.route-detail-title { display: inline-flex; align-items: center; gap: 10px; }
+.route-detail-title svg { color: var(--accent); flex-shrink: 0; }
+.route-card-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.route-card-versions { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; }
+
+.route-form-parent {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 16px; padding: 10px 14px;
+  border-radius: var(--radius-sm); background: var(--surface-2);
+  color: var(--text-dim); font-size: 14px;
+}
+.route-form-parent strong { color: var(--text); }
+
+.route-version-banner {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 14px 16px; border-radius: var(--radius-md);
+  background: var(--accent-dim); box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--text-dim); font-size: 15px;
+}
+.route-version-link {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--accent); text-align: left;
+}
+.route-version-link:hover { text-decoration: underline; }
+.route-version-note { color: var(--text); font-size: 14px; white-space: pre-line; }
+
+.route-versions { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.route-version {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2);
+}
+.route-version.current { box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+.route-version-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.route-version-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; color: var(--text); }
+.route-version .attachment-meta { white-space: normal; }
+.route-version .btn { flex-shrink: 0; }
+.route-propose-btn { width: 100%; justify-content: center; }
+@media (max-width: 520px) {
+  .route-version { flex-wrap: wrap; }
+  .route-version .btn { width: 100%; justify-content: center; }
+}
+
+.route-compare-pick { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 12px; }
+.route-compare-side:last-of-type { grid-column: 3; grid-row: 1; }
+.route-compare-swap { grid-column: 2; grid-row: 1; margin-bottom: 8px; }
+.route-compare-side .form-label { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 640px) {
+  .route-compare-pick { grid-template-columns: 1fr auto; }
+  .route-compare-side:first-of-type { grid-column: 1; grid-row: 1; }
+  .route-compare-side:last-of-type { grid-column: 1; grid-row: 2; }
+  .route-compare-swap { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
+}
+
+.route-compare-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.route-compare-table th, .route-compare-table td { padding: 9px 8px; text-align: right; white-space: nowrap; }
+.route-compare-table th:first-child { text-align: left; }
+.route-compare-table thead th {
+  font-family: var(--font-display); font-size: 12px; font-weight: 700;
+  color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em;
+}
+.route-compare-table tbody th { font-weight: 500; color: var(--text-dim); }
+.route-compare-table tbody td { color: var(--text); font-weight: 600; }
+.route-compare-table tbody tr + tr > * { border-top: 1px solid var(--line); }
+.route-compare-table .route-compare-diff { color: var(--text-dim); }
+@media (max-width: 520px) {
+  .route-compare-table { font-size: 14px; }
+  .route-compare-table th, .route-compare-table td { padding: 8px 4px; }
+}
+
+.elevation-tooltip-value { display: inline-flex; align-items: center; gap: 5px; }
+.elevation-tooltip-value i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
