@@ -22,10 +22,12 @@ function ticks(min, max, target) {
 }
 
 // Profil wysokości: oś X = dystans, oś Y = wysokość (wygładzona przez backend).
-// profile: [[dystans_m, wysokość_m, lat, lon], …]; onActive(index|null) synchronizuje punkt na mapie.
-export default function ElevationProfile({ profile, kind, activeIndex, onActive }) {
+// series: [{ profile: [[dystans_m, wysokość_m, lat, lon], …], color?, dashed?, label? }] — jedna trasa
+// albo dwie w porównaniu (wspólne osie). onActive(dystans|null) synchronizuje punkty na mapie.
+export default function ElevationProfile({ series, kind, activeDistance, onActive }) {
   const wrapRef = useRef(null);
   const [width, setWidth] = useState(600);
+  const single = series.length === 1;
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -36,8 +38,8 @@ export default function ElevationProfile({ profile, kind, activeIndex, onActive 
   }, []);
 
   const geo = useMemo(() => {
-    const total = profile[profile.length - 1][0] || 1;
-    const eles = profile.map(p => p[1]);
+    const total = Math.max(...series.map(s => s.profile[s.profile.length - 1][0])) || 1;
+    const eles = series.flatMap(s => s.profile.map(p => p[1]));
     const lo = Math.min(...eles), hi = Math.max(...eles);
     const margin = Math.max(10, (hi - lo) * 0.1);
     const yTicks = ticks(lo - margin, hi + margin, 3);
@@ -47,12 +49,19 @@ export default function ElevationProfile({ profile, kind, activeIndex, onActive 
     const x = d => PAD.left + (d / total) * innerW;
     const y = e => PAD.top + (1 - (e - yMin) / (yMax - yMin || 1)) * innerH;
     const base = PAD.top + innerH;
-    const pts = profile.map(p => [x(p[0]), y(p[1])]);
-    const line = "M" + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L");
 
-    // Rower: obszar pod profilem pocięty na odcinki tego samego progu nachylenia
+    const paths = series.map(s => {
+      const pts = s.profile.map(p => [x(p[0]), y(p[1])]);
+      const line = "M" + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L");
+      const area = `${line}L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z`;
+      return { pts, line, area };
+    });
+
+    // Rower (pojedyncza trasa): obszar pod profilem pocięty na odcinki tego samego progu nachylenia
     let bands = null;
-    if (kind === "bike") {
+    if (single && kind === "bike") {
+      const profile = series[0].profile;
+      const pts = paths[0].pts;
       const colors = profileGrades(profile, BAND_WINDOW_M).map(gradeColor);
       // Odcinki tego samego koloru; krótsze niż ~1% trasy doklejamy do poprzedniego,
       // żeby wahania przy progu nie robiły „pasków”
@@ -78,24 +87,31 @@ export default function ElevationProfile({ profile, kind, activeIndex, onActive 
         };
       });
     }
-    const area = `${line}L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z`;
     const kmStep = niceStep(total / 1000, Math.max(2, Math.floor(innerW / 90)));
     const xTicks = ticks(0, total / 1000, total / 1000 / kmStep).map(k => k * 1000);
-    return { total, x, y, yTicks, xTicks, line, area, bands, base, innerW };
-  }, [profile, kind, width]);
+    return { total, lo, hi, x, y, yTicks, xTicks, paths, bands, base, innerW };
+  }, [series, single, kind, width]);
 
-  const grades = useMemo(() => (kind === "bike" ? profileGrades(profile) : null), [profile, kind]);
+  const grades = useMemo(
+    () => (single && kind === "bike" ? profileGrades(series[0].profile) : null),
+    [series, single, kind],
+  );
 
   function pick(e) {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * width;
     const d = ((px - PAD.left) / geo.innerW) * geo.total;
-    onActive(nearestIndex(profile, Math.min(geo.total, Math.max(0, d))));
+    onActive(Math.min(geo.total, Math.max(0, d)));
   }
 
-  const active = activeIndex != null ? profile[activeIndex] : null;
-  const ax = active ? geo.x(active[0]) : 0;
-  const ay = active ? geo.y(active[1]) : 0;
+  // Punkt każdej serii w aktywnym dystansie (seria krótsza niż ten dystans — brak punktu)
+  const active = activeDistance == null ? [] : series.map(s => {
+    const last = s.profile[s.profile.length - 1][0];
+    if (activeDistance > last + 1) return null;
+    const i = nearestIndex(s.profile, activeDistance);
+    return { i, point: s.profile[i] };
+  });
+  const ax = activeDistance == null ? 0 : geo.x(Math.min(activeDistance, geo.total));
 
   return (
     <div className="elevation" ref={wrapRef}>
@@ -104,7 +120,7 @@ export default function ElevationProfile({ profile, kind, activeIndex, onActive 
         viewBox={`0 0 ${width} ${HEIGHT}`}
         width="100%" height={HEIGHT}
         role="img"
-        aria-label={`Profil wysokości: ${formatDistance(geo.total)}, od ${formatMeters(Math.min(...profile.map(p => p[1])))} do ${formatMeters(Math.max(...profile.map(p => p[1])))}`}
+        aria-label={`Profil wysokości: ${formatDistance(geo.total)}, od ${formatMeters(geo.lo)} do ${formatMeters(geo.hi)}`}
         onPointerDown={pick}
         onPointerMove={e => { if (e.pointerType === "mouse" || e.buttons) pick(e); }}
         onPointerLeave={e => { if (e.pointerType === "mouse") onActive(null); }}
@@ -126,27 +142,53 @@ export default function ElevationProfile({ profile, kind, activeIndex, onActive 
 
         {geo.bands
           ? geo.bands.map((b, i) => <path key={i} d={b.d} fill={b.color} stroke={b.color} strokeWidth={0.75} />)
-          : <path className="elevation-area" d={geo.area} />}
-        <path className={`elevation-line ${geo.bands ? "on-bands" : ""}`} d={geo.line} />
+          : single && <path className="elevation-area" d={geo.paths[0].area} />}
+        {geo.paths.map((p, i) => (
+          <path key={i} className={`elevation-line ${geo.bands ? "on-bands" : ""}`} d={p.line}
+            style={series[i].color ? { stroke: series[i].color } : undefined}
+            strokeDasharray={series[i].dashed ? "7 5" : undefined} />
+        ))}
 
-        {active && (
+        {activeDistance != null && (
           <g className="elevation-cursor">
             <line x1={ax} x2={ax} y1={PAD.top} y2={geo.base} />
-            <circle cx={ax} cy={ay} r={5} />
+            {active.map((a, i) => a && (
+              <circle key={i} cx={geo.x(a.point[0])} cy={geo.y(a.point[1])} r={5}
+                style={series[i].color ? { fill: series[i].color } : undefined} />
+            ))}
           </g>
         )}
       </svg>
 
-      {active && (
+      {activeDistance != null && (
         <div className="elevation-tooltip"
           style={{ left: `${(ax / width) * 100}%`, transform: `translateX(${ax / width > 0.6 ? "-105%" : "5%"})` }}>
-          <strong>{formatDistance(active[0])}</strong>
-          <span>{formatMeters(active[1])}</span>
-          {grades && <span>{formatGrade(grades[activeIndex])}</span>}
+          <strong>{formatDistance(activeDistance)}</strong>
+          {active.map((a, i) => a && (
+            <span key={i} className="elevation-tooltip-value">
+              {!single && <i style={{ background: series[i].color }} />}
+              {!single && series[i].label ? `${series[i].label} ` : ""}{formatMeters(a.point[1])}
+            </span>
+          ))}
+          {grades && active[0] && <span>{formatGrade(grades[active[0].i])}</span>}
         </div>
       )}
 
-      {kind === "bike" && (
+      {!single && (
+        <div className="elevation-legend" aria-label="Trasy">
+          {series.map((s, i) => (
+            <span key={i} className="elevation-legend-item">
+              <svg width="22" height="8" aria-hidden="true">
+                <line x1="1" x2="21" y1="4" y2="4" stroke={s.color} strokeWidth="3"
+                  strokeDasharray={s.dashed ? "5 3" : undefined} />
+              </svg>
+              {s.legend || s.label}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {single && kind === "bike" && (
         <div className="elevation-legend" aria-label="Nachylenie">
           <span className="elevation-legend-title">Nachylenie podjazdu</span>
           {GRADE_BANDS.map(b => (

@@ -43,7 +43,7 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         ├── lib/
         │   ├── finance.js        # czysta logika rozliczeń (salda, kto komu ile, szczegóły kosztów osoby) — bez Reacta
         │   ├── attachments.js    # kategorie, dozwolone typy, formatowanie, URL-e plików — bez Reacta
-        │   ├── routes.js         # trasy: rodzaje, szacowanie czasu, nachylenie, formatowanie — bez Reacta
+        │   ├── routes.js         # trasy: rodzaje, czas, nachylenie, wersje, różnice, formatowanie — bez Reacta
         │   ├── mapTiles.js       # warstwy Mapy.com / OpenTopoMap, atrybucja, sprawdzenie klucza
         │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
         │   └── colors.js         # wybór koloru avatara (tokeny --c-1…--c-8 w App.css)
@@ -56,10 +56,13 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
             ├── Ekwipunek.jsx     # ekwipunek osobisty i wspólny
             ├── Pliki.jsx         # dodawanie załączników (plik / aparat) + lista wyprawy z filtrami
             ├── AttachmentList.jsx               # wspólna lista załączników (podgląd, pobieranie, usuwanie)
-            ├── Trasy.jsx         # zakładka Trasy (ładowana leniwie): lista kart, filtry, formularz GPX
-            ├── RouteDetail.jsx   # szczegóły trasy: mapa, statystyki, profil, edycja, pobranie GPX
-            ├── RouteMap.jsx      # mapa Leaflet: warstwy, fallback, blokada gestów, start/meta
-            ├── ElevationProfile.jsx             # profil wysokości (SVG), zsynchronizowany z mapą
+            ├── Trasy.jsx         # zakładka Trasy (ładowana leniwie): lista tras głównych, filtry, widoki
+            ├── RouteForm.jsx     # formularz GPX: nowa trasa albo „Zaproponuj zmianę” (wersja)
+            ├── RouteDetail.jsx   # szczegóły trasy: mapa, statystyki, profil, wersje, edycja, pobranie GPX
+            ├── RouteCompare.jsx  # porównanie dwóch wariantów: wspólna mapa, tabela różnic, dwa profile
+            ├── RouteMap.jsx      # mapa Leaflet: 1–2 trasy, warstwy, fallback, blokada gestów, start/meta
+            ├── ElevationProfile.jsx             # profil wysokości (SVG, 1–2 serie), zsynchronizowany z mapą
+            ├── useTrack.js       # hook: punkty trasy z /api/routes/{id}/track
             └── RouteBadges.jsx   # odznaka rodzaju trasy, etykieta dnia
 ```
 
@@ -90,21 +93,23 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 
 ### Trasy (propozycje tras GPX)
 
-- Uczestnik wgrywa GPX (np. eksport z Mapy.com) z nazwą, opisem, rodzajem `hike` / `bike` (Pieszo / Rower), opcjonalnym dniem/etapem (1–30) i autorem (`created_by_id`). Etap 1 z 3 (dalej: wersje i porównanie, komentarze/głosy/wybór).
-- **Tabela `routes`** (w `init.sql` i `migrate.sql`): metadane pliku (`original_name`, `stored_name` UUID + `.gpx`, `size_bytes`) i **statystyki policzone przy wgraniu**: `distance_m`, `ascent_m`, `descent_m`, `min_ele_m`, `max_ele_m`, `max_grade_pct`, `point_count`, `profile_preview` (JSON, ~60 wysokości do miniatury na liście). Pola wysokości są `NULL`, gdy GPX nie ma `<ele>`. `avg_speed_kmh` (rower; `NULL` → 18 km/h). FK: `project_id` → `projects` `CASCADE`, `created_by_id` → `members` `SET NULL` (usuwanie uczestnika nie jest blokowane).
+- Uczestnik wgrywa GPX (np. eksport z Mapy.com) z nazwą, opisem, rodzajem `hike` / `bike` (Pieszo / Rower), opcjonalnym dniem/etapem (1–30) i autorem (`created_by_id`). Etapy 1–2 z 3 (dalej: komentarze, głosy, wybór wariantu).
+- **Wersje:** „Zaproponuj zmianę” wgrywa nowy GPX z wymaganym opisem zmian (`change_note`, 1–500). Wersje są **płaskie** — `parent_id` zawsze wskazuje trasę główną (zmiana wersji też trafia pod trasę główną). Wersja dziedziczy rodzaj i dzień (backend nadpisuje pola z formularza) oraz prędkość roweru, jeśli nie podano własnej. `PATCH` rodzaju/dnia trasy głównej zmienia je też we wszystkich wersjach; w wersji zwraca 422. Trasy z wersjami nie da się usunąć (**409**, w UI przycisk zablokowany).
+- **Porównanie (`RouteCompare.jsx`):** dowolne dwa warianty z grupy (oryginał + wersje), zamiana A/B. Wspólna mapa (A niebieska ciągła, B pomarańczowa przerywana — `COMPARE_COLORS` w `lib/routes.js`, sprawdzone walidatorem palety), tabela różnic B − A (dystans, podejścia, zejścia, czas, maks. wysokość, rower: maks. nachylenie) i oba profile na wspólnych osiach (oś X = dystans od startu każdej trasy).
+- **Tabela `routes`** (w `init.sql` i `migrate.sql`): `parent_id` (wersja → trasa główna, FK `routes` `CASCADE`, NULL = trasa główna), `change_note`, metadane pliku (`original_name`, `stored_name` UUID + `.gpx`, `size_bytes`) i **statystyki policzone przy wgraniu**: `distance_m`, `ascent_m`, `descent_m`, `min_ele_m`, `max_ele_m`, `max_grade_pct`, `point_count`, `profile_preview` (JSON, ~60 wysokości do miniatury na liście). Pola wysokości są `NULL`, gdy GPX nie ma `<ele>`. `avg_speed_kmh` (rower; `NULL` → 18 km/h). FK: `project_id` → `projects` `CASCADE`, `created_by_id` → `members` `SET NULL` (usuwanie uczestnika nie jest blokowane).
 - **Pliki** w `attachments_data/routes/` (`ROUTES_DIR` w `main.py`), tak jak załączniki: tylko przez API, ścieżka tylko ze `stored_name`. Pliki są niezmienne — edycja zmienia tylko metadane.
 - **Endpointy:**
   - `GET /api/routes?project_id=` — lista ze statystykami (bez punktów).
-  - `POST /api/routes` — multipart: `project_id`, `name` (1–120), `kind`, `description` (≤ 2000), `day_number`, `avg_speed_kmh` (3–60), `created_by_id`, `file`. Błędy: 422 (pola), 404 (projekt), 415 (nie `.gpx` / niepoprawny GPX / brak punktów), 413 (> 5 MB).
-  - `GET /api/routes/{id}/track` — `{line: [[lat, lon]…] (≤ 4000), profile: [[dystans_m, wysokość, lat, lon]…] (≤ 1500)}`; liczone z pliku, wynik w `lru_cache`.
+  - `POST /api/routes` — multipart: `project_id`, `name` (1–120), `kind`, `description` (≤ 2000), `day_number`, `avg_speed_kmh` (3–60), `created_by_id`, `file`; wersja: dodatkowo `parent_id` i `change_note`. Błędy: 422 (pola), 404 (projekt / trasa `parent_id`), 415 (nie `.gpx` / niepoprawny GPX / brak punktów), 413 (> 5 MB).
+  - `GET /api/routes/{id}/track` — `{line: [[lat, lon]…] (≤ 4000), profile: [[dystans_m, wysokość, lat, lon]…] (≤ 1500)}`; liczone z pliku, wynik w `lru_cache` (klucz: `stored_name` + czas modyfikacji pliku).
   - `GET /api/routes/{id}/gpx` — pobranie (`attachment`, `application/gpx+xml`, `nosniff`).
-  - `PATCH /api/routes/{id}` — `name`, `description`, `kind`, `day_number`, `avg_speed_kmh`.
-  - `DELETE /api/routes/{id}` — najpierw wiersz, potem plik. `DELETE /api/projects/{id}` usuwa też pliki tras.
+  - `PATCH /api/routes/{id}` — `name`, `description`, `change_note` (wersja), `kind`, `day_number` (tylko trasa główna, przechodzą na wersje), `avg_speed_kmh`.
+  - `DELETE /api/routes/{id}` — 409, gdy trasa ma wersje; najpierw wiersz, potem plik. `DELETE /api/projects/{id}` usuwa też pliki tras.
 - **Walidacja GPX (`gpx.py`):** `defusedxml` (blokuje encje / DTD), główny element `<gpx>`, ≥ 2 punkty `trkpt` (albo `rtept`, gdy brak śladu) z poprawnymi `lat`/`lon`. Upload strumieniowany do `.part`, analiza w wątku.
 - **Statystyki:** dystans z haversine; wysokość próbkowana co 20 m, wygładzona średnią ruchomą 100 m, podejścia/zejścia z histerezą 5 m (szum GPS nie zawyża sumy); maks. nachylenie na odcinkach 100 m. Stałe na górze `gpx.py`.
 - **Czas (frontend, `lib/routes.js`):** pieszo norma DIN 33466 (4 km/h, 300 m/h w górę, 500 m/h w dół; większa wartość + połowa mniejszej), rower `dystans / avg_speed_kmh`.
 - **Limity:** 5 MB (`MAX_ROUTE_BYTES` w `main.py` i `lib/routes.js`); mieści się w limicie Caddy 11 MB.
-- **UI:** zakładka „Trasy” (piąta, `React.lazy` — Leaflet tylko tam). Lista kart (nazwa, odznaka rodzaju, dzień, dystans, podejścia, czas, miniatura profilu), filtry rodzaj/dzień, sortowanie po dniu. Szczegóły: mapa (na telefonie 50vh), kafelki statystyk, profil wysokości (SVG; przesuwanie po profilu pokazuje punkt na mapie; rower — kolory pasm nachylenia z `GRADE_BANDS`), opis, „Pobierz GPX”, edycja, usuwanie. „Proponuje” korzysta z tego samego `localStorage` co „Dodaje” w Plikach (`lib/identity.js`).
+- **UI:** zakładka „Trasy” (piąta, `React.lazy` — Leaflet tylko tam). Lista kart tras głównych (nazwa, odznaka rodzaju, dzień, dystans, podejścia, czas, miniatura profilu, liczba wersji), filtry rodzaj/dzień, sortowanie po dniu. Szczegóły (w wersji: baner „Zmieniona wersja trasy…” + „Porównaj z oryginałem”; na dole lista wersji z różnicą dystansu i podejść, „Porównaj”, „Zaproponuj zmianę”): mapa (na telefonie 50vh), kafelki statystyk, profil wysokości (SVG; przesuwanie po profilu pokazuje punkt na mapie; rower — kolory pasm nachylenia z `GRADE_BANDS`), opis, „Pobierz GPX”, edycja, usuwanie. „Proponuje” korzysta z tego samego `localStorage` co „Dodaje” w Plikach (`lib/identity.js`).
 - **Mapa (`RouteMap.jsx`, `lib/mapTiles.js`):** Mapy.com mapset `outdoor` (domyślnie, retina `256@2x`) i `winter` (bez retina), URL `https://api.mapy.com/v1/maptiles/{mapset}/256/{z}/{x}/{y}?apikey=…`. Wymagane: logo Mapy.com (klikalne → mapy.com, ≥ 30 px, z `api.mapy.com/img/api/logo.svg`) i „© Seznam.cz a.s. a další” → `api.mapy.com/copyright`. Warunki: zakaz cache'owania/proxy kafelków; 250 000 kafelków/mies. darmowo, po wyczerpaniu usługa stoi do końca miesiąca. Przy złym kluczu API zwraca 403 **z obrazkiem PNG** (Leaflet nie zgłasza błędu), więc `checkMapy()` raz na sesję pobiera jeden kafelek; brak klucza / błąd → **OpenTopoMap** (CC-BY-SA, maks. zoom 17, bez gwarancji, bez masowego pobierania) z dopiskiem „Mapa zastępcza”. Na ekranach dotykowych mapa zablokowana do dotknięcia (nie przechwytuje przewijania); na komputerze zoom kółkiem po kliknięciu.
 - **Klucz Mapy.com:** w panelu Mapy.com ogranicz go do Referer `lapplanner.tech` i `localhost:*` — trafia do JS w przeglądarce (za Basic Auth). Produkcja: `VITE_MAPY_API_KEY=…` w głównym `.env` obok `docker-compose.yml` → `build.args` → `ARG` w `frontend/Dockerfile`. Lokalnie: `frontend/.env.local`. Bez klucza wszystko działa na OpenTopoMap.
 
@@ -143,7 +148,7 @@ cd frontend && npm run dev       # http://localhost:5173, /api → lokalny backe
 scripts/seed-dev.sh              # po `docker compose up -d` z override
 ```
 
-Wgrywa `backend/seed-dev.sql` do **lokalnej** bazy: projekt „[DEV] Testowy wyjazd” (5 osób, wydatki, ekwipunek we wszystkich kategoriach, sprzęt wspólny, 5 załączników, 3 trasy GPX: piesze Kungsleden i Nuolja oraz rowerowa Abisko → Riksgränsen). Przykładowe pliki (`devseed-*.pdf/png/docx`) generuje w kontenerze backendu do wolumenu `attachments_data`; trasy (`devseed-*.gpx`, z szumem wysokości do testu wygładzania) generuje `backend/seed-dev-routes.py` do `attachments_data/routes`, statystyki liczy ten sam `gpx.py` co przy wgraniu. Gdy brak tabeli `attachments` lub `routes`, najpierw wgrywa `migrate.sql`. Można uruchamiać wielokrotnie — poprzedni projekt testowy jest usuwany. Przy pustej bazie najpierw wgrywa schemat z `init.sql`. Skrypt przerywa, jeśli nie ma `docker-compose.override.yml`, ustawiony jest `DOCKER_HOST` albo kontekst Dockera nie jest `default`. Hasło bazy bierze z wnętrza kontenera. **Nigdy nie uruchamiać na produkcji.**
+Wgrywa `backend/seed-dev.sql` do **lokalnej** bazy: projekt „[DEV] Testowy wyjazd” (5 osób, wydatki, ekwipunek we wszystkich kategoriach, sprzęt wspólny, 5 załączników, 3 trasy GPX: piesze Kungsleden i Nuolja oraz rowerowa Abisko → Riksgränsen; Nuolja i trasa rowerowa mają po jednej wersji). Przykładowe pliki (`devseed-*.pdf/png/docx`) generuje w kontenerze backendu do wolumenu `attachments_data`; trasy (`devseed-*.gpx`, z szumem wysokości do testu wygładzania) generuje `backend/seed-dev-routes.py` do `attachments_data/routes`, statystyki liczy ten sam `gpx.py` co przy wgraniu. Gdy brak tabeli `attachments` / `routes` lub kolumny `routes.parent_id`, najpierw wgrywa `migrate.sql`. Można uruchamiać wielokrotnie — poprzedni projekt testowy jest usuwany. Przy pustej bazie najpierw wgrywa schemat z `init.sql`. Skrypt przerywa, jeśli nie ma `docker-compose.override.yml`, ustawiony jest `DOCKER_HOST` albo kontekst Dockera nie jest `default`. Hasło bazy bierze z wnętrza kontenera. **Nigdy nie uruchamiać na produkcji.**
 
 Healthcheck: `GET /health` (backend; sprawdza też połączenie z bazą, 503 gdy baza niedostępna).
 
@@ -161,8 +166,8 @@ Healthcheck: `GET /health` (backend; sprawdza też połączenie z bazą, 503 gdy
 - Cała aplikacja (frontend + API) jest za **Basic Auth w Caddy** (`frontend/Caddyfile`).
 - **Wdrożenie:** merge do `main`, potem na laptopie właściciel uruchamia `lapland-deploy` (kopia zapasowa bazy, `git pull`, `docker compose up -d --build`, test, powiadomienie ntfy). **Claude nigdy nie uruchamia `lapland-deploy`.**
 - Migracje na produkcji uruchamia właściciel ręcznie — **tylko nowy fragment SQL z danego PR, nie cały `migrate.sql`**, i **przed** `lapland-deploy` (nowy kod może już odpytywać nową tabelę/kolumnę), np. `docker exec -i lapland_db sh -c 'mariadb -u root -p"$MYSQL_ROOT_PASSWORD" lapland' < fragment.sql`.
-- Na produkcji wykonane migracje: kolumna `expenses.created_at`, tabela `attachments` (2026-12-24). Do wykonania (PR trasy-1-gpx): tabela `routes`.
-- Zmienne w głównym `.env` na serwerze (nie w repo): `VITE_MAPY_API_KEY` (klucz Mapy.com; brak → OpenTopoMap).
+- Na produkcji wykonane migracje: kolumna `expenses.created_at`, tabela `attachments`, tabela `routes` (2026-12-24). Do wykonania (PR trasy-2-wersje): kolumny `routes.parent_id`, `routes.change_note` + indeks i FK.
+- Zmienne w głównym `.env` na serwerze (nie w repo): `VITE_MAPY_API_KEY` (klucz Mapy.com; brak → OpenTopoMap) — ustawiony na produkcji.
 
 ## Zasady pracy
 

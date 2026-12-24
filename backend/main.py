@@ -639,7 +639,8 @@ async def delete_attachment(attachment_id: int, pool=Depends(get_db_pool)):
 # ── TRASY (GPX) ───────────────────────────────────────────────────────
 
 ROUTE_COLUMNS = (
-    "id, project_id, created_by_id, kind, name, description, day_number, avg_speed_kmh, "
+    "id, project_id, parent_id, created_by_id, kind, name, description, change_note, "
+    "day_number, avg_speed_kmh, "
     "original_name, size_bytes, distance_m, ascent_m, descent_m, min_ele_m, max_ele_m, "
     "max_grade_pct, point_count, profile_preview, created_at"
 )
@@ -647,6 +648,7 @@ ROUTE_COLUMNS = (
 class RoutePatch(BaseModel):
     name:          Optional[str]   = None
     description:   Optional[str]   = None
+    change_note:   Optional[str]   = None
     kind:          Optional[str]   = None
     day_number:    Optional[int]   = None
     avg_speed_kmh: Optional[float] = None
@@ -684,9 +686,18 @@ def _check_route_fields(name=None, description=None, kind=None, day_number=None,
         raise HTTPException(status_code=422, detail="Średnia prędkość musi mieć od 3 do 60 km/h")
     return name, description
 
+def _check_change_note(note: Optional[str], required: bool) -> Optional[str]:
+    note = (note or "").strip()
+    if required and not note:
+        raise HTTPException(status_code=422, detail="Opisz, co zmieniasz w trasie")
+    if len(note) > 500:
+        raise HTTPException(status_code=422, detail="Opis zmian może mieć najwyżej 500 znaków")
+    return note
+
 @lru_cache(maxsize=16)
-def _route_track(stored_name: str) -> dict:
-    # Pliki tras są niezmienne (nowa wersja = nowy plik), więc można trzymać wynik w pamięci
+def _route_track(stored_name: str, mtime: float) -> dict:
+    # Pliki tras są niezmienne (nowa wersja = nowy plik); mtime w kluczu na wypadek
+    # nadpisania pliku (np. dane testowe), żeby nie podać starego wyniku
     result = gpx.analyze(gpx.read_points(_route_path(stored_name)))
     return {"line": result["line"], "profile": result["profile"]}
 
@@ -710,11 +721,15 @@ async def create_route(
     day_number:    Optional[str] = Form(None),   # puste → trasa bez dnia
     avg_speed_kmh: Optional[str] = Form(None),
     created_by_id: Optional[str] = Form(None),
+    parent_id:     Optional[str] = Form(None),   # wersja: trasa, którą zmieniamy
+    change_note:   str           = Form(""),
     file:          UploadFile    = File(...),
     pool=Depends(get_db_pool),
 ):
     day    = _parse_optional_id(day_number, "day_number")
     author = _parse_optional_id(created_by_id, "created_by_id")
+    parent = _parse_optional_id(parent_id, "parent_id")
+    change_note = _check_change_note(change_note, parent is not None)
     try:
         speed = float(avg_speed_kmh.replace(",", ".")) if avg_speed_kmh and avg_speed_kmh.strip() else None
     except ValueError:
@@ -736,6 +751,22 @@ async def create_route(
                 )
                 if not await cur.fetchone():
                     raise HTTPException(status_code=422, detail="Uczestnik nie należy do tej wyprawy")
+            if parent is not None:
+                # Wersje są płaskie: zawsze podpięte pod trasę główną, z jej rodzajem i dniem
+                await cur.execute(
+                    "SELECT COALESCE(parent_id, id) FROM routes WHERE id = %s AND project_id = %s",
+                    (parent, project_id),
+                )
+                row = await cur.fetchone()
+                if not row:
+                    raise HTTPException(status_code=404, detail="Trasa, którą zmieniasz, nie istnieje")
+                await cur.execute(
+                    "SELECT kind, day_number, avg_speed_kmh FROM routes WHERE id = %s", (row[0],)
+                )
+                parent = row[0]
+                kind, day, root_speed = await cur.fetchone()
+                if speed is None and root_speed is not None:
+                    speed = float(root_speed)
 
     stored_name = uuid.uuid4().hex + ".gpx"
     final_path  = _route_path(stored_name)
@@ -764,12 +795,13 @@ async def create_route(
         async with pool.acquire() as conn:
             async with conn.cursor(aiomysql.DictCursor) as cur:
                 await cur.execute(
-                    "INSERT INTO routes (project_id, created_by_id, kind, name, description, "
-                    "day_number, avg_speed_kmh, original_name, stored_name, size_bytes, "
+                    "INSERT INTO routes (project_id, parent_id, created_by_id, kind, name, description, "
+                    "change_note, day_number, avg_speed_kmh, original_name, stored_name, size_bytes, "
                     "distance_m, ascent_m, descent_m, min_ele_m, max_ele_m, max_grade_pct, "
                     "point_count, profile_preview) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (project_id, author, kind, name, description or None, day, speed,
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (project_id, parent, author, kind, name, description or None,
+                     change_note or None, day, speed,
                      original_name, stored_name, size,
                      st["distance_m"], st["ascent_m"], st["descent_m"], st["min_ele_m"],
                      st["max_ele_m"], st["max_grade_pct"], st["point_count"],
@@ -800,7 +832,8 @@ async def _route_file_row(route_id: int, pool) -> dict:
 async def get_route_track(route_id: int, pool=Depends(get_db_pool)):
     row = await _route_file_row(route_id, pool)
     try:
-        return await asyncio.to_thread(_route_track, row["stored_name"])
+        mtime = os.path.getmtime(_route_path(row["stored_name"]))
+        return await asyncio.to_thread(_route_track, row["stored_name"], mtime)
     except gpx.GpxError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
@@ -832,10 +865,26 @@ async def patch_route(route_id: int, patch: RoutePatch, pool=Depends(get_db_pool
         data["description"] = description or None
     async with pool.acquire() as conn:
         async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("SELECT parent_id FROM routes WHERE id = %s", (route_id,))
+            current = await cur.fetchone()
+            if not current:
+                raise HTTPException(status_code=404, detail="Trasa nie istnieje")
+            is_version = current["parent_id"] is not None
+            if "change_note" in data:
+                data["change_note"] = _check_change_note(data["change_note"], is_version) or None
+            # Rodzaj i dzień należą do trasy głównej — wersje dziedziczą je przy każdej zmianie
+            shared = {k: data[k] for k in ("kind", "day_number") if k in data}
+            if is_version and shared:
+                raise HTTPException(status_code=422, detail="Rodzaj i dzień zmienia się w trasie głównej")
             set_clause = ", ".join(f"{k}=%s" for k in data)
             await cur.execute(
                 f"UPDATE routes SET {set_clause} WHERE id=%s", (*data.values(), route_id)
             )
+            if shared:
+                await cur.execute(
+                    f"UPDATE routes SET {', '.join(f'{k}=%s' for k in shared)} WHERE parent_id=%s",
+                    (*shared.values(), route_id),
+                )
             await cur.execute(f"SELECT {ROUTE_COLUMNS} FROM routes WHERE id = %s", (route_id,))
             row = await cur.fetchone()
             if not row:
@@ -850,6 +899,9 @@ async def delete_route(route_id: int, pool=Depends(get_db_pool)):
             row = await cur.fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Trasa nie istnieje")
+            await cur.execute("SELECT COUNT(*) FROM routes WHERE parent_id = %s", (route_id,))
+            if (await cur.fetchone())[0] > 0:
+                raise HTTPException(status_code=409, detail="Trasa ma wersje — najpierw usuń wersje")
             await cur.execute("DELETE FROM routes WHERE id = %s", (route_id,))
     _remove_route_file(row[0])
     return {"status": "success"}

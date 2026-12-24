@@ -1,12 +1,11 @@
-import { useState, useRef, useMemo } from "react";
-import { LuRoute, LuFolderOpen, LuX, LuPlus, LuArrowUp, LuClock } from "react-icons/lu";
+import { useState, useMemo } from "react";
+import { LuRoute, LuPlus, LuArrowUp, LuClock, LuGitBranch } from "react-icons/lu";
 import RouteDetail from "./RouteDetail";
-import { KindBadge, KIND_ICON, dayLabel } from "./RouteBadges";
-import { formatSize } from "../lib/attachments";
-import { loadCurrentMember, saveCurrentMember } from "../lib/identity";
+import RouteCompare from "./RouteCompare";
+import RouteForm from "./RouteForm";
+import { KindBadge, dayLabel } from "./RouteBadges";
 import {
-  ROUTE_KINDS, MAX_ROUTE_BYTES, MAX_DAY, DEFAULT_BIKE_SPEED, hasRouteExtension,
-  estimateMinutes, formatDistance, formatDuration, formatMeters,
+  ROUTE_KINDS, estimateMinutes, formatDistance, formatDuration, formatMeters, versionsLabel,
 } from "../lib/routes";
 
 const NO_DAY = "none";   // filtr „bez dnia”
@@ -36,151 +35,7 @@ function sortRoutes(a, b) {
   return b.id - a.id;
 }
 
-function AddRouteForm({ projectId, members, onAdd, onClose }) {
-  const [name, setName]               = useState("");
-  const [kind, setKind]               = useState("hike");
-  const [day, setDay]                 = useState("");
-  const [description, setDescription] = useState("");
-  const [speed, setSpeed]             = useState(String(DEFAULT_BIKE_SPEED));
-  const [authorId, setAuthorId]       = useState(() => loadCurrentMember(projectId, members));
-  const [file, setFile]               = useState(null);
-  const [error, setError]             = useState("");
-  const [saving, setSaving]           = useState(false);
-  const fileInput = useRef(null);
-
-  function pickFile(e) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
-    if (!hasRouteExtension(f.name)) { setFile(null); setError("Wybierz plik GPX (.gpx)"); return; }
-    if (f.size > MAX_ROUTE_BYTES) { setFile(null); setError(`Plik ma ${formatSize(f.size)} — limit to 5 MB`); return; }
-    setError("");
-    setFile(f);
-    if (!name.trim()) setName(f.name.replace(/\.gpx$/i, "").replace(/[_-]+/g, " ").trim());
-  }
-
-  function changeAuthor(id) {
-    setAuthorId(id);
-    saveCurrentMember(projectId, id);
-  }
-
-  async function submit() {
-    if (!file || !name.trim()) return;
-    const data = new FormData();
-    data.append("project_id", projectId);
-    data.append("name", name.trim());
-    data.append("kind", kind);
-    data.append("day_number", day);
-    data.append("description", description.trim());
-    data.append("avg_speed_kmh", kind === "bike" ? speed : "");
-    data.append("created_by_id", authorId);
-    data.append("file", file);
-    setSaving(true);
-    setError("");
-    try {
-      await onAdd(data);
-      onClose();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="card">
-      <div className="card-title route-form-title">
-        <span><LuRoute size={16} /></span> Zaproponuj trasę
-        <button type="button" className="btn-icon-action" title="Zamknij" onClick={onClose}><LuX size={16} /></button>
-      </div>
-
-      <div className="form-group">
-        <label className="form-label">Plik GPX</label>
-        {file ? (
-          <div className="attachment-picked">
-            <LuRoute size={16} />
-            <span className="attachment-picked-name">{file.name}</span>
-            <span className="attachment-picked-size">{formatSize(file.size)}</span>
-            <button type="button" className="btn-icon-action" title="Usuń wybór" onClick={() => setFile(null)}>
-              <LuX size={14} />
-            </button>
-          </div>
-        ) : (
-          <button type="button" className="btn btn-outline attachment-pick" style={{ width: "100%" }}
-            onClick={() => fileInput.current.click()}>
-            <LuFolderOpen size={16} /> Wybierz plik GPX
-          </button>
-        )}
-        <input ref={fileInput} type="file" accept=".gpx,application/gpx+xml" hidden onChange={pickFile} />
-        <div className="attachment-hint">Wyeksportuj trasę z Mapy.com (lub innej aplikacji) jako GPX · do 5 MB</div>
-      </div>
-
-      <div className="form-group">
-        <label className="form-label" htmlFor="route-name">Nazwa</label>
-        <input id="route-name" type="text" maxLength={120} value={name}
-          onChange={e => setName(e.target.value)} placeholder="np. Nuolja — wejście na szczyt" />
-      </div>
-
-      <div className="form-group">
-        <label className="form-label">Rodzaj</label>
-        <div className="payer-select-wrap">
-          {ROUTE_KINDS.map(k => {
-            const Icon = KIND_ICON[k.id];
-            return (
-              <button key={k.id} type="button" className={`chip ${kind === k.id ? "active" : ""}`}
-                onClick={() => setKind(k.id)}>
-                <Icon size={15} /> {k.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="route-form-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="route-day">Dzień / etap</label>
-          <select id="route-day" value={day} onChange={e => setDay(e.target.value)}>
-            <option value="">Bez dnia</option>
-            {Array.from({ length: MAX_DAY }, (_, i) => i + 1).map(d => (
-              <option key={d} value={d}>Dzień {d}</option>
-            ))}
-          </select>
-        </div>
-        {kind === "bike" && (
-          <div className="form-group">
-            <label className="form-label" htmlFor="route-speed">Śr. prędkość (km/h)</label>
-            <input id="route-speed" type="number" min="3" max="60" step="0.5" value={speed}
-              onChange={e => setSpeed(e.target.value)} />
-          </div>
-        )}
-      </div>
-
-      <div className="form-group">
-        <label className="form-label" htmlFor="route-desc">Opis</label>
-        <textarea id="route-desc" rows={3} maxLength={2000} value={description}
-          onChange={e => setDescription(e.target.value)}
-          placeholder="Dlaczego ta trasa? Nocleg, atrakcje, trudne miejsca…" />
-      </div>
-
-      <div className="form-group" style={{ marginBottom: 0 }}>
-        <label className="form-label" htmlFor="route-author">Proponuje</label>
-        <select id="route-author" value={authorId} onChange={e => changeAuthor(e.target.value)}>
-          <option value="">— wybierz —</option>
-          {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select>
-      </div>
-
-      {error && <div className="attachment-error" role="alert">{error}</div>}
-
-      <button className="btn btn-primary" style={{ width: "100%", justifyContent: "center", marginTop: "16px" }}
-        onClick={submit} disabled={!file || !name.trim() || saving}>
-        {saving ? "Wysyłanie…" : "Dodaj trasę"}
-      </button>
-    </div>
-  );
-}
-
-function RouteCard({ route, members, onOpen }) {
+function RouteCard({ route, versions, members, onOpen }) {
   const author = members.find(m => m.id === route.created_by_id)?.name;
   return (
     <li>
@@ -200,43 +55,88 @@ function RouteCard({ route, members, onOpen }) {
           </div>
           <Sparkline values={route.profile_preview} />
         </div>
-        {author && <div className="route-card-meta">proponuje {author}</div>}
+        {(author || versions > 0) && (
+          <div className="route-card-meta">
+            {author && <span>proponuje {author}</span>}
+            {versions > 0 && <span className="route-card-versions"><LuGitBranch size={13} /> {versionsLabel(versions)}</span>}
+          </div>
+        )}
       </button>
     </li>
   );
 }
 
+// Widoki zakładki: lista → szczegóły trasy → porównanie dwóch wariantów / nowa wersja
 export default function Trasy({ projectId, members, routes, onAddRoute, onPatchRoute, onDeleteRoute }) {
-  const [openId, setOpenId]       = useState(null);
+  const [view, setView]           = useState(null);   // null = lista; { type, … }
   const [showForm, setShowForm]   = useState(false);
   const [filterKind, setFilterKind] = useState(null);
   const [filterDay, setFilterDay]   = useState(null);
 
+  const roots = useMemo(() => routes.filter(r => r.parent_id == null), [routes]);
+  const versionCount = useMemo(() => {
+    const out = {};
+    routes.forEach(r => { if (r.parent_id != null) out[r.parent_id] = (out[r.parent_id] || 0) + 1; });
+    return out;
+  }, [routes]);
   const days = useMemo(
-    () => [...new Set(routes.map(r => r.day_number).filter(Boolean))].sort((a, b) => a - b),
-    [routes],
+    () => [...new Set(roots.map(r => r.day_number).filter(Boolean))].sort((a, b) => a - b),
+    [roots],
   );
-  const hasNoDay = routes.some(r => !r.day_number);
+  const hasNoDay = roots.some(r => !r.day_number);
+  const byId = id => routes.find(r => r.id === id);
 
-  const open = routes.find(r => r.id === openId);
-  if (open) {
+  function go(next) {
+    setView(next);
+    window.scrollTo({ top: 0 });
+  }
+
+  if (view?.type === "detail" && byId(view.id)) {
+    const route = byId(view.id);
     return (
       <RouteDetail
-        route={open}
+        route={route}
+        routes={routes}
         members={members}
-        onBack={() => setOpenId(null)}
-        onPatch={data => onPatchRoute(open.id, data)}
-        onDelete={async () => { await onDeleteRoute(open.id); setOpenId(null); }}
+        onBack={() => go(route.parent_id ? { type: "detail", id: route.parent_id } : null)}
+        onOpen={id => go({ type: "detail", id })}
+        onCompare={(a, b) => go({ type: "compare", a, b })}
+        onPropose={() => go({ type: "propose", parentId: route.parent_id ?? route.id })}
+        onPatch={data => onPatchRoute(route.id, data)}
+        onDelete={async () => {
+          await onDeleteRoute(route.id);
+          go(route.parent_id ? { type: "detail", id: route.parent_id } : null);
+        }}
       />
     );
   }
 
-  function openRoute(id) {
-    setOpenId(id);
-    window.scrollTo({ top: 0 });
+  if (view?.type === "compare" && byId(view.a) && byId(view.b)) {
+    return (
+      <RouteCompare
+        routes={routes}
+        aId={view.a}
+        bId={view.b}
+        onChange={(a, b) => setView({ type: "compare", a, b })}
+        onBack={() => go({ type: "detail", id: view.b })}
+      />
+    );
   }
 
-  const filtered = routes
+  if (view?.type === "propose" && byId(view.parentId)) {
+    const parent = byId(view.parentId);
+    return (
+      <RouteForm
+        projectId={projectId}
+        members={members}
+        parent={parent}
+        onAdd={onAddRoute}
+        onClose={() => go({ type: "detail", id: parent.id })}
+      />
+    );
+  }
+
+  const filtered = roots
     .filter(r => (filterKind == null || r.kind === filterKind)
       && (filterDay == null || (filterDay === NO_DAY ? !r.day_number : r.day_number === filterDay)))
     .sort(sortRoutes);
@@ -244,7 +144,7 @@ export default function Trasy({ projectId, members, routes, onAddRoute, onPatchR
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       {showForm ? (
-        <AddRouteForm projectId={projectId} members={members} onAdd={onAddRoute} onClose={() => setShowForm(false)} />
+        <RouteForm projectId={projectId} members={members} onAdd={onAddRoute} onClose={() => setShowForm(false)} />
       ) : (
         <button className="btn btn-primary route-add-btn" onClick={() => setShowForm(true)}>
           <LuPlus size={18} /> Zaproponuj trasę
@@ -253,10 +153,10 @@ export default function Trasy({ projectId, members, routes, onAddRoute, onPatchR
 
       <div className="card">
         <div className="card-title">
-          <span><LuRoute size={16} /></span> Trasy wyprawy ({routes.length})
+          <span><LuRoute size={16} /></span> Trasy wyprawy ({roots.length})
         </div>
 
-        {routes.length > 0 && (
+        {roots.length > 0 && (
           <div className="filter-panel attachment-filters">
             <div className="payer-select-wrap">
               <button className={`chip chip-sm ${filterKind == null ? "active" : ""}`} onClick={() => setFilterKind(null)}>Wszystkie</button>
@@ -284,11 +184,14 @@ export default function Trasy({ projectId, members, routes, onAddRoute, onPatchR
         {filtered.length === 0 ? (
           <div className="empty-state">
             <div className="empty-icon"><LuRoute size={30} /></div>
-            <div>{routes.length === 0 ? "Nikt jeszcze nie zaproponował trasy" : "Brak tras dla wybranych filtrów"}</div>
+            <div>{roots.length === 0 ? "Nikt jeszcze nie zaproponował trasy" : "Brak tras dla wybranych filtrów"}</div>
           </div>
         ) : (
           <ul className="route-list">
-            {filtered.map(r => <RouteCard key={r.id} route={r} members={members} onOpen={openRoute} />)}
+            {filtered.map(r => (
+              <RouteCard key={r.id} route={r} versions={versionCount[r.id] || 0} members={members}
+                onOpen={id => go({ type: "detail", id })} />
+            ))}
           </ul>
         )}
       </div>

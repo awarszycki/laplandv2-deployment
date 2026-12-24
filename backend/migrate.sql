@@ -67,3 +67,10 @@ CREATE TABLE IF NOT EXISTS routes (
     CONSTRAINT fk_routes_project FOREIGN KEY (project_id)    REFERENCES projects(id) ON DELETE CASCADE,
     CONSTRAINT fk_routes_author  FOREIGN KEY (created_by_id) REFERENCES members(id)  ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Trasy (etap 2): wersje — zmieniony wariant podpięty pod trasę główną
+ALTER TABLE routes
+  ADD COLUMN IF NOT EXISTS parent_id INT DEFAULT NULL AFTER project_id,
+  ADD COLUMN IF NOT EXISTS change_note VARCHAR(500) DEFAULT NULL AFTER description,
+  ADD INDEX IF NOT EXISTS idx_routes_parent (parent_id),
+  ADD CONSTRAINT fk_routes_parent FOREIGN KEY IF NOT EXISTS (parent_id) REFERENCES routes(id) ON DELETE CASCADE;

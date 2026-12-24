@@ -7,16 +7,39 @@ import { MAPY_LAYERS, MAPY_LOGO, FALLBACK_LAYER, checkMapy } from "../lib/mapTil
 
 const TOUCH = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
-const pin = text => L.divIcon({
-  className: "route-pin-wrap",
-  html: `<span class="route-pin-dot"></span><span class="route-pin">${text}</span>`,
-  iconSize: null,
-  iconAnchor: [0, 0],
-});
-const START_ICON = pin("Start");
-const END_ICON   = pin("Meta");
-const LOOP_ICON  = pin("Start / Meta");
-const LOOP_M     = 80;   // start i meta bliżej niż tyle → jedna etykieta
+const pinIcons = new Map();   // etykieta → ikona (ta sama instancja, Leaflet nie przerysowuje)
+const pin = text => {
+  if (!pinIcons.has(text)) {
+    pinIcons.set(text, L.divIcon({
+      className: "route-pin-wrap",
+      html: `<span class="route-pin-dot"></span><span class="route-pin">${text}</span>`,
+      iconSize: null,
+      iconAnchor: [0, 0],
+    }));
+  }
+  return pinIcons.get(text);
+};
+const LOOP_M  = 80;          // punkty bliżej niż tyle → jedna etykieta
+const DEFAULT_COLOR = "#2f6fbe";
+
+const near = (a, b) => L.latLng(a).distanceTo(b) < LOOP_M;
+
+// Etykiety startu i mety; przy dwóch trasach wspólne punkty opisujemy raz
+function pinsFor(lines) {
+  const ends = lines.map(l => [l[0], l[l.length - 1]]);
+  if (ends.length === 1) {
+    const [s, e] = ends[0];
+    return near(s, e) ? [[s, "Start / Meta"]] : [[s, "Start"], [e, "Meta"]];
+  }
+  const [[sa, ea], [sb, eb]] = ends;
+  const pins = near(sa, sb) ? [[sa, "Start"]] : [[sa, "Start A"], [sb, "Start B"]];
+  for (const [pos, label] of near(ea, eb) ? [[ea, "Meta"]] : [[ea, "Meta A"], [eb, "Meta B"]]) {
+    const same = pins.findIndex(p => near(p[0], pos));
+    if (same >= 0) pins[same] = [pins[same][0], `${pins[same][1]} / ${label}`];
+    else pins.push([pos, label]);
+  }
+  return pins;
+}
 
 // Domyślny prefiks Leafleta bez flagi — sama nazwa biblioteki
 function AttributionPrefix() {
@@ -27,11 +50,12 @@ function AttributionPrefix() {
   return null;
 }
 
-function FitBounds({ line }) {
+function FitBounds({ lines }) {
   const map = useMap();
   useEffect(() => {
-    if (line.length > 1) map.fitBounds(line, { padding: [24, 24] });
-  }, [map, line]);
+    const all = lines.flat();
+    if (all.length > 1) map.fitBounds(all, { padding: [24, 24] });
+  }, [map, lines]);
   return null;
 }
 
@@ -66,7 +90,8 @@ function TileErrors({ onError }) {
   return null;
 }
 
-export default function RouteMap({ line, highlight }) {
+// tracks: [{ line: [[lat, lon]…], color?, dashed? }]; highlights: [{ pos: [lat, lon], color? }]
+export default function RouteMap({ tracks, highlights = [] }) {
   const [mapyOk, setMapyOk]   = useState(null);     // null = sprawdzanie
   const [layerId, setLayerId] = useState(MAPY_LAYERS[0].id);
   const [locked, setLocked]   = useState(TOUCH);
@@ -78,17 +103,20 @@ export default function RouteMap({ line, highlight }) {
   }, []);
 
   const layer = mapyOk ? MAPY_LAYERS.find(l => l.id === layerId) : FALLBACK_LAYER;
-  const positions = useMemo(() => line.map(p => [p[0], p[1]]), [line]);
-  const isLoop = positions.length > 1
-    && L.latLng(positions[0]).distanceTo(positions[positions.length - 1]) < LOOP_M;
+  const lines = useMemo(
+    () => tracks.map(t => t.line.map(p => [p[0], p[1]])).filter(l => l.length > 1),
+    [tracks],
+  );
+  const bounds = lines.flat();
+  const pins = useMemo(() => (lines.length ? pinsFor(lines) : []), [lines]);
 
   return (
     <div className="route-map">
       <MapContainer
         className="route-map-canvas"
-        bounds={positions.length > 1 ? positions : undefined}
-        center={positions.length > 1 ? undefined : [68.35, 18.83]}
-        zoom={positions.length > 1 ? undefined : 9}
+        bounds={bounds.length > 1 ? bounds : undefined}
+        center={bounds.length > 1 ? undefined : [68.35, 18.83]}
+        zoom={bounds.length > 1 ? undefined : 9}
         scrollWheelZoom={false}
         dragging={!TOUCH}
         touchZoom={!TOUCH}
@@ -100,22 +128,25 @@ export default function RouteMap({ line, highlight }) {
         )}
         {mapyOk && <TileErrors onError={() => setMapyOk(false)} />}
         <AttributionPrefix />
-        <FitBounds line={positions} />
+        <FitBounds lines={lines} />
         <GestureLock locked={locked} />
-        {positions.length > 1 && (
-          <>
-            <Polyline positions={positions} pathOptions={{ color: "#0b0e13", weight: 7, opacity: 0.55 }} />
-            <Polyline positions={positions} pathOptions={{ color: "#2f6fbe", weight: 4 }} />
-            {!isLoop && (
-              <Marker position={positions[positions.length - 1]} icon={END_ICON} interactive={false} keyboard={false} />
-            )}
-            <Marker position={positions[0]} icon={isLoop ? LOOP_ICON : START_ICON} interactive={false} keyboard={false} />
-          </>
-        )}
-        {highlight && (
-          <CircleMarker center={highlight} radius={7}
-            pathOptions={{ color: "#ffffff", weight: 2, fillColor: "#2f6fbe", fillOpacity: 1 }} />
-        )}
+        {/* Najpierw ciemne obrysy wszystkich tras, potem linie — żadna nie znika pod obrysem drugiej */}
+        {lines.map((l, i) => (
+          <Polyline key={`casing-${i}`} positions={l} pathOptions={{ color: "#0b0e13", weight: 7, opacity: 0.55 }} />
+        ))}
+        {lines.map((l, i) => (
+          <Polyline key={`line-${i}`} positions={l} pathOptions={{
+            color: tracks[i].color || DEFAULT_COLOR, weight: 4,
+            dashArray: tracks[i].dashed ? "10 8" : null, lineCap: tracks[i].dashed ? "butt" : "round",
+          }} />
+        ))}
+        {pins.map(([pos, label]) => (
+          <Marker key={label} position={pos} icon={pin(label)} interactive={false} keyboard={false} />
+        ))}
+        {highlights.map((h, i) => (
+          <CircleMarker key={i} center={h.pos} radius={7}
+            pathOptions={{ color: "#ffffff", weight: 2, fillColor: h.color || DEFAULT_COLOR, fillOpacity: 1 }} />
+        ))}
       </MapContainer>
 
       {mapyOk && (
