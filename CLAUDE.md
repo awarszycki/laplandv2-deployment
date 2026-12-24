@@ -126,7 +126,7 @@ Healthcheck: `GET /health` (backend; sprawdza też połączenie z bazą, 503 gdy
 - Cała aplikacja (frontend + API) jest za **Basic Auth w Caddy** (`frontend/Caddyfile`).
 - **Wdrożenie:** merge do `main`, potem na laptopie właściciel uruchamia `lapland-deploy` (kopia zapasowa bazy, `git pull`, `docker compose up -d --build`, test, powiadomienie ntfy). **Claude nigdy nie uruchamia `lapland-deploy`.**
 - Migracje na produkcji uruchamia właściciel ręcznie — **tylko nowy fragment SQL z danego PR, nie cały `migrate.sql`**, i **przed** `lapland-deploy` (nowy kod może już odpytywać nową tabelę/kolumnę), np. `docker exec -i lapland_db sh -c 'mariadb -u root -p"$MYSQL_ROOT_PASSWORD" lapland' < fragment.sql`.
-- Na produkcji wykonano migrację tabeli `attachments` (2026-12-24).
+- Na produkcji wykonane migracje: kolumna `expenses.created_at`, tabela `attachments` (2026-12-24).
 
 ## Zasady pracy
 
