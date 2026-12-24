@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import Ekipa      from "./Ekipa";
 import Finanse    from "./Finanse";
 import Ekwipunek  from "./Ekwipunek";
+import Pliki      from "./Pliki";
 
 const ICONS = {
   ekipa: (
@@ -22,12 +23,19 @@ const ICONS = {
         d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
     </svg>
   ),
+  pliki: (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
+        d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+    </svg>
+  ),
 };
 
 const TABS = [
   { id: "ekipa",     label: "Ekipa",     icon: ICONS.ekipa },
   { id: "finanse",   label: "Finanse",   icon: ICONS.finanse },
   { id: "ekwipunek", label: "Ekwipunek", icon: ICONS.ekwipunek },
+  { id: "pliki",     label: "Pliki",     icon: ICONS.pliki },
 ];
 
 function gearByMemberAndCategory(rawItems) {
@@ -46,6 +54,7 @@ export default function Dashboard({ project, onBack }) {
   const [expenses, setExpenses]     = useState([]);
   const [gearItems, setGearItems]   = useState([]);
   const [sharedGear, setSharedGear] = useState([]);
+  const [attachments, setAttachments] = useState([]);
   const [loading, setLoading]       = useState(true);
 
   const normalizeExpenses = useCallback((rawExpenses) => {
@@ -75,11 +84,13 @@ export default function Dashboard({ project, onBack }) {
       fetch(`/api/expenses?project_id=${pid}`).then(r => r.json()),
       fetch(`/api/gear?project_id=${pid}`).then(r => r.json()).catch(() => []),
       fetch(`/api/shared_gear?project_id=${pid}`).then(r => r.json()).catch(() => []),
-    ]).then(([m, e, g, sg]) => {
+      fetch(`/api/attachments?project_id=${pid}`).then(r => r.ok ? r.json() : []).catch(() => []),
+    ]).then(([m, e, g, sg, att]) => {
       setMembers(m);
       setExpenses(normalizeExpenses(e));
       setGearItems(g);
       setSharedGear(sg);
+      setAttachments(att);
       setLoading(false);
     }).catch(err => {
       console.error(err);
@@ -226,6 +237,29 @@ export default function Dashboard({ project, onBack }) {
     setSharedGear(prev => prev.filter(i => i.id !== itemId));
   }, []);
 
+  // ── attachments ────────────────────────────────────────────────────
+  // Rzuca Error z komunikatem z backendu (413/415/422) — formularz go wyświetla.
+  const handleAddAttachment = useCallback(async (formData) => {
+    let res;
+    try {
+      res = await fetch("/api/attachments", { method: "POST", body: formData });
+    } catch {
+      throw new Error("Brak połączenia z serwerem — spróbuj ponownie");
+    }
+    if (!res.ok) {
+      if (res.status === 413) throw new Error("Plik jest za duży (limit 10 MB)");
+      const body = await res.json().catch(() => null);
+      throw new Error(typeof body?.detail === "string" ? body.detail : "Nie udało się dodać załącznika");
+    }
+    const item = await res.json();
+    setAttachments(prev => [item, ...prev]);
+  }, []);
+
+  const handleDeleteAttachment = useCallback(async (id) => {
+    const res = await fetch(`/api/attachments/${id}`, { method: "DELETE" });
+    if (res.ok || res.status === 404) setAttachments(prev => prev.filter(a => a.id !== id));
+  }, []);
+
   const myGear = gearByMemberAndCategory(gearItems);
 
   if (loading) {
@@ -279,7 +313,9 @@ export default function Dashboard({ project, onBack }) {
             members={members}
             expenses={expenses}
             myGear={myGear}
+            attachments={attachments}
             currentUser={null}
+            onDeleteAttachment={handleDeleteAttachment}
             onAddMember={handleAddMember}
             onUpdateMember={handleUpdateMember}
             onDeleteMember={handleDeleteMember}
@@ -308,6 +344,15 @@ export default function Dashboard({ project, onBack }) {
             onAddSharedGear={handleAddSharedGear}
             onPatchSharedGear={handlePatchSharedGear}
             onDeleteSharedGear={handleDeleteSharedGear}
+          />
+        )}
+        {tab === "pliki" && (
+          <Pliki
+            projectId={project.id}
+            members={members}
+            attachments={attachments}
+            onAddAttachment={handleAddAttachment}
+            onDeleteAttachment={handleDeleteAttachment}
           />
         )}
       </main>

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { LuSwords, LuLayoutDashboard, LuPencil, LuTrash2 } from "react-icons/lu";
 
 import { getAvatarColor, initials } from "../lib/colors";
+import { attachmentsForMember } from "../lib/attachments";
+import AttachmentList from "./AttachmentList";
 
 function getGearStats(gearForMember) {
   let total = 0, packed = 0;
@@ -13,8 +15,9 @@ function getGearStats(gearForMember) {
   return { total, packed };
 }
 
-export default function Ekipa({ members, expenses, myGear, currentUser, onAddMember, onUpdateMember, onDeleteMember }) {
+export default function Ekipa({ members, expenses, myGear, attachments, currentUser, onAddMember, onUpdateMember, onDeleteMember, onDeleteAttachment }) {
   const [newName, setNewName]         = useState("");
+  const [filesOpenId, setFilesOpenId] = useState(null);   // uczestnik z rozwiniętą listą plików
   const [editingId, setEditingId]     = useState(null);
   const [editingName, setEditingName] = useState("");
 
@@ -33,10 +36,16 @@ export default function Ekipa({ members, expenses, myGear, currentUser, onAddMem
   async function removeMember(id) {
     const hasExp = expenses.some(e => (e.payer_id ?? e.payerId) === id || e.splitIds.includes(id));
     if (hasExp) { alert("Nie można usunąć tej osoby — ma przypisane wydatki."); return; }
+    if (hasAttachments(id)) { alert("Nie można usunąć tej osoby — ma przypisane załączniki."); return; }
     await onDeleteMember(id);
   }
 
   const hasExpenses = id => expenses.some(e => (e.payer_id ?? e.payerId) === id || e.splitIds.includes(id));
+  const hasAttachments = id => attachments.some(a => a.member_id === id);
+  const deleteBlockReason = id =>
+    hasExpenses(id) ? "Ma przypisane wydatki — nie można usunąć"
+    : hasAttachments(id) ? "Ma przypisane załączniki — nie można usunąć"
+    : null;
   const totalSpent  = expenses.reduce((s, e) => s + parseFloat(e.amount), 0);
 
   return (
@@ -77,8 +86,10 @@ export default function Ekipa({ members, expenses, myGear, currentUser, onAddMem
             const gear  = getGearStats(myGear[m.id]);
             const isEd  = editingId === m.id;
             const isMe  = currentUser?.id === m.id;
+            const files = attachmentsForMember(attachments, m.id);
+            const filesOpen = filesOpenId === m.id;
             return (
-              <li key={m.id} className="member-item">
+              <li key={m.id} className={`member-item${filesOpen ? " files-open" : ""}`}>
                 <div className="avatar avatar-lg" style={{ background: getAvatarColor(m.id) }}>
                   {initials(m.name)}
                 </div>
@@ -107,8 +118,8 @@ export default function Ekipa({ members, expenses, myGear, currentUser, onAddMem
                       <LuPencil size={14} />
                     </button>
                     {/* Zmieniono emoji 🗑 na LuTrash2 */}
-                    <button className="btn btn-danger btn-sm" style={{ display: "flex", alignItems: "center" }} onClick={() => removeMember(m.id)} disabled={hasExpenses(m.id)}
-                      title={hasExpenses(m.id) ? "Ma przypisane wydatki — nie można usunąć" : "Usuń"}>
+                    <button className="btn btn-danger btn-sm" style={{ display: "flex", alignItems: "center" }} onClick={() => removeMember(m.id)} disabled={!!deleteBlockReason(m.id)}
+                      title={deleteBlockReason(m.id) || "Usuń"}>
                       <LuTrash2 size={14} />
                     </button>
                   </div>
@@ -124,7 +135,25 @@ export default function Ekipa({ members, expenses, myGear, currentUser, onAddMem
                       {gear.total > 0 ? `${gear.packed}/${gear.total}` : "—"}
                     </div>
                   </div>
+                  {files.length > 0 ? (
+                    <button type="button" className="stat stat-button" aria-expanded={filesOpen}
+                      onClick={() => setFilesOpenId(filesOpen ? null : m.id)}
+                      title={filesOpen ? "Zwiń pliki" : "Pokaż pliki"}>
+                      <div className="stat-label">Pliki {filesOpen ? "▴" : "▾"}</div>
+                      <div className="stat-value sm">{files.length}</div>
+                    </button>
+                  ) : (
+                    <div className="stat">
+                      <div className="stat-label">Pliki</div>
+                      <div className="stat-value sm muted">—</div>
+                    </div>
+                  )}
                 </div>
+                {filesOpen && (
+                  <div className="member-attachments">
+                    <AttachmentList attachments={files} members={members} onDelete={onDeleteAttachment} />
+                  </div>
+                )}
               </li>
             );
           })}
