@@ -1,10 +1,28 @@
-from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi import FastAPI, HTTPException, Depends, Query, File, Form, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List, Optional
 import aiomysql
 import os
+import uuid
+import zipfile
 
 app = FastAPI(title="Lapland v2 API")
+
+# Załączniki: pliki na dysku (wolumen Dockera), w bazie tylko metadane
+ATTACHMENTS_DIR      = os.getenv("ATTACHMENTS_DIR", "/data/attachments")
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+ATTACHMENT_CATEGORIES = {"ticket", "booking", "other"}
+# rozszerzenie → (typ MIME wysyłany przy pobieraniu, początek pliku)
+ATTACHMENT_TYPES = {
+    ".pdf":  ("application/pdf", b"%PDF-"),
+    ".png":  ("image/png", b"\x89PNG\r\n\x1a\n"),
+    ".jpg":  ("image/jpeg", b"\xff\xd8\xff"),
+    ".jpeg": ("image/jpeg", b"\xff\xd8\xff"),
+    ".doc":  ("application/msword", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"),
+    ".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", b"PK\x03\x04"),
+}
+INLINE_MIME_TYPES = {"application/pdf", "image/png", "image/jpeg"}
 
 DB_CONFIG = {
     "host":     os.getenv("DB_HOST", "lapland_db"),
@@ -19,6 +37,10 @@ async def get_db_pool():
     if not hasattr(app, "db_pool"):
         app.db_pool = await aiomysql.create_pool(**DB_CONFIG)
     return app.db_pool
+
+@app.on_event("startup")
+async def startup_event():
+    os.makedirs(ATTACHMENTS_DIR, exist_ok=True)
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -151,10 +173,17 @@ async def create_project(project: ProjectCreate, pool=Depends(get_db_pool)):
 async def delete_project(project_id: int, pool=Depends(get_db_pool)):
     async with pool.acquire() as conn:
         async with conn.cursor() as cur:
+            # Wiersze załączników usuwa kaskada, pliki z dysku trzeba usunąć samemu
+            await cur.execute(
+                "SELECT stored_name FROM attachments WHERE project_id = %s", (project_id,)
+            )
+            stored_names = [r[0] for r in await cur.fetchall()]
             await cur.execute("DELETE FROM projects WHERE id = %s", (project_id,))
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Projekt nie istnieje")
-            return {"status": "success"}
+    for name in stored_names:
+        _remove_attachment_file(name)
+    return {"status": "success"}
 
 # ── UCZESTNICY ────────────────────────────────────────────────────────
 
@@ -193,6 +222,11 @@ async def update_member(member_id: int, member: MemberCreate, pool=Depends(get_d
 async def delete_member(member_id: int, pool=Depends(get_db_pool)):
     async with pool.acquire() as conn:
         async with conn.cursor() as cur:
+            await cur.execute(
+                "SELECT COUNT(*) FROM attachments WHERE member_id = %s", (member_id,)
+            )
+            if (await cur.fetchone())[0] > 0:
+                raise HTTPException(status_code=409, detail="Uczestnik ma przypisane załączniki")
             await cur.execute("DELETE FROM members WHERE id = %s", (member_id,))
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Uczestnik nie istnieje")
@@ -420,3 +454,167 @@ async def delete_shared_gear(item_id: int, pool=Depends(get_db_pool)):
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Przedmiot nie istnieje")
             return {"status": "success"}
+
+# ── ZAŁĄCZNIKI ────────────────────────────────────────────────────────
+
+ATTACHMENT_COLUMNS = (
+    "id, project_id, member_id, uploaded_by_id, category, description, "
+    "original_name, mime_type, size_bytes, created_at"
+)
+
+def _attachment_path(stored_name: str) -> str:
+    # stored_name pochodzi wyłącznie z bazy (uuid + rozszerzenie), basename dla pewności
+    return os.path.join(ATTACHMENTS_DIR, os.path.basename(stored_name))
+
+def _remove_attachment_file(stored_name: str):
+    try:
+        os.unlink(_attachment_path(stored_name))
+    except FileNotFoundError:
+        pass
+
+def _has_valid_signature(path: str, ext: str) -> bool:
+    signature = ATTACHMENT_TYPES[ext][1]
+    with open(path, "rb") as f:
+        if f.read(len(signature)) != signature:
+            return False
+    if ext == ".docx":
+        try:
+            with zipfile.ZipFile(path) as z:
+                return "word/document.xml" in z.namelist()
+        except zipfile.BadZipFile:
+            return False
+    return True
+
+def _parse_optional_id(value: Optional[str], field: str) -> Optional[int]:
+    if value is None or value.strip() == "":
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise HTTPException(status_code=422, detail=f"Niepoprawne pole {field}")
+
+@app.get("/api/attachments")
+async def get_attachments(project_id: int = Query(...), pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                f"SELECT {ATTACHMENT_COLUMNS} FROM attachments "
+                "WHERE project_id = %s ORDER BY created_at DESC, id DESC",
+                (project_id,),
+            )
+            return await cur.fetchall()
+
+@app.post("/api/attachments")
+async def create_attachment(
+    project_id:     int           = Form(...),
+    description:    str           = Form(...),
+    category:       str           = Form("other"),
+    member_id:      Optional[str] = Form(None),   # puste → „dla wszystkich”
+    uploaded_by_id: Optional[str] = Form(None),
+    file:           UploadFile    = File(...),
+    pool=Depends(get_db_pool),
+):
+    description = description.strip()
+    if not description:
+        raise HTTPException(status_code=422, detail="Opis jest wymagany")
+    if len(description) > 255:
+        raise HTTPException(status_code=422, detail="Opis może mieć najwyżej 255 znaków")
+    if category not in ATTACHMENT_CATEGORIES:
+        raise HTTPException(status_code=422, detail="Nieznana kategoria")
+    member   = _parse_optional_id(member_id, "member_id")
+    uploader = _parse_optional_id(uploaded_by_id, "uploaded_by_id")
+
+    original_name = os.path.basename((file.filename or "").replace("\\", "/")).strip()[:255]
+    ext = os.path.splitext(original_name)[1].lower()
+    if ext not in ATTACHMENT_TYPES:
+        raise HTTPException(status_code=415, detail="Dozwolone pliki: PDF, DOC, DOCX, JPG, PNG")
+
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute("SELECT 1 FROM projects WHERE id = %s", (project_id,))
+            if not await cur.fetchone():
+                raise HTTPException(status_code=404, detail="Projekt nie istnieje")
+            for mid in {m for m in (member, uploader) if m is not None}:
+                await cur.execute(
+                    "SELECT 1 FROM members WHERE id = %s AND project_id = %s", (mid, project_id)
+                )
+                if not await cur.fetchone():
+                    raise HTTPException(status_code=422, detail="Uczestnik nie należy do tej wyprawy")
+
+    # Zapis strumieniowy do pliku tymczasowego; przerwanie po przekroczeniu limitu
+    stored_name = uuid.uuid4().hex + (".jpg" if ext == ".jpeg" else ext)
+    final_path  = _attachment_path(stored_name)
+    tmp_path    = final_path + ".part"
+    size = 0
+    try:
+        with open(tmp_path, "wb") as out:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_ATTACHMENT_BYTES:
+                    raise HTTPException(status_code=413, detail="Plik jest za duży (limit 10 MB)")
+                out.write(chunk)
+        if size == 0:
+            raise HTTPException(status_code=422, detail="Plik jest pusty")
+        if not _has_valid_signature(tmp_path, ext):
+            raise HTTPException(status_code=415, detail="Zawartość pliku nie pasuje do jego typu")
+        os.replace(tmp_path, final_path)
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+    mime_type = ATTACHMENT_TYPES[ext][0]
+    try:
+        async with pool.acquire() as conn:
+            async with conn.cursor(aiomysql.DictCursor) as cur:
+                await cur.execute(
+                    "INSERT INTO attachments (project_id, member_id, uploaded_by_id, category, "
+                    "description, original_name, stored_name, mime_type, size_bytes) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (project_id, member, uploader, category, description,
+                     original_name, stored_name, mime_type, size),
+                )
+                await cur.execute(
+                    f"SELECT {ATTACHMENT_COLUMNS} FROM attachments WHERE id = %s",
+                    (cur.lastrowid,),
+                )
+                return await cur.fetchone()
+    except Exception:
+        _remove_attachment_file(stored_name)
+        raise
+
+@app.get("/api/attachments/{attachment_id}/file")
+async def get_attachment_file(attachment_id: int, download: bool = False, pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                "SELECT original_name, stored_name, mime_type FROM attachments WHERE id = %s",
+                (attachment_id,),
+            )
+            row = await cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Załącznik nie istnieje")
+    path = _attachment_path(row["stored_name"])
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="Brak pliku na dysku")
+    inline = not download and row["mime_type"] in INLINE_MIME_TYPES
+    return FileResponse(
+        path,
+        media_type=row["mime_type"],
+        filename=row["original_name"],
+        content_disposition_type="inline" if inline else "attachment",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+@app.delete("/api/attachments/{attachment_id}")
+async def delete_attachment(attachment_id: int, pool=Depends(get_db_pool)):
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "SELECT stored_name FROM attachments WHERE id = %s", (attachment_id,)
+            )
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Załącznik nie istnieje")
+            await cur.execute("DELETE FROM attachments WHERE id = %s", (attachment_id,))
+    _remove_attachment_file(row[0])
+    return {"status": "success"}

@@ -16,6 +16,10 @@ services:
       - DB_USER=lapland
       - DB_PASSWORD=lapland_pass
       - DB_NAME=lapland
+      - ATTACHMENTS_DIR=/data/attachments
+    # Załączniki (bilety, rezerwacje) — poza obrazem, żeby przetrwały przebudowę
+    volumes:
+      - attachments_data:/data/attachments
     depends_on:
       - db
 
@@ -47,3 +51,4 @@ services:
 
 volumes:
   mariadb_data:
+  attachments_data:
