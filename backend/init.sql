@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS expenses (
     split_ids TEXT DEFAULT NULL,          -- CSV: "1,2,3"
     currency VARCHAR(8) NOT NULL DEFAULT 'PLN',
     original_amount DECIMAL(10,2) DEFAULT NULL,
+    created_at TIMESTAMP NULL DEFAULT NULL,
     CONSTRAINT fk_expenses_paid_by FOREIGN KEY (paid_by_id) REFERENCES members(id) ON DELETE CASCADE,
     CONSTRAINT fk_expenses_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

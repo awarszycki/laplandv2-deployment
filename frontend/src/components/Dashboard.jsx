@@ -62,7 +62,7 @@ export default function Dashboard({ project, onBack }) {
         currency:        e.currency || "PLN",
         payerId:         e.payer_id ?? e.paid_by_id,
         splitIds:        e.split_ids ?? e.splitIds ?? [],
-        date:            e.date || "",
+        date:            e.created_at || e.date || "",
       };
     });
   }, []);

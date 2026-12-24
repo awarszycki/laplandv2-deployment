@@ -227,7 +227,9 @@ async def get_expenses(project_id: int = Query(...), pool=Depends(get_db_pool)):
         async with conn.cursor(aiomysql.DictCursor) as cur:
             await cur.execute(
                 "SELECT id, title, description, amount, paid_by_id, project_id, "
-                "split_ids, currency, original_amount FROM expenses WHERE project_id = %s",
+                "split_ids, currency, original_amount, "
+                "DATE(created_at) AS created_at "
+                "FROM expenses WHERE project_id = %s",
                 (project_id,),
             )
             rows = await cur.fetchall()
@@ -243,16 +245,23 @@ async def create_expense(expense: ExpenseCreate, pool=Depends(get_db_pool)):
         async with conn.cursor() as cur:
             await cur.execute(
                 "INSERT INTO expenses (title, description, amount, paid_by_id, project_id, "
-                "split_ids, currency, original_amount) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                "split_ids, currency, original_amount, created_at) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,CURRENT_TIMESTAMP)",
                 (title, title, expense.amount, paid_by, expense.project_id,
                  split_ids_str, expense.currency or "PLN", original_amt),
             )
             row_id = cur.lastrowid
+            await cur.execute(
+                "SELECT DATE(created_at) FROM expenses WHERE id = %s",
+                (row_id,),
+            )
+            created_at = (await cur.fetchone())[0]
     return _norm_expense({
         "id": row_id, "title": title, "description": title,
         "amount": expense.amount, "paid_by_id": paid_by,
         "project_id": expense.project_id, "split_ids": split_ids_str,
         "currency": expense.currency or "PLN", "original_amount": original_amt,
+        "created_at": created_at,
     })
 
 @app.put("/api/expenses/{expense_id}")
@@ -273,11 +282,17 @@ async def update_expense(expense_id: int, expense: ExpenseCreate, pool=Depends(g
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Wydatek nie znaleziony")
+            await cur.execute(
+                "SELECT DATE(created_at) FROM expenses WHERE id = %s",
+                (expense_id,),
+            )
+            created_at = (await cur.fetchone())[0]
     return _norm_expense({
         "id": expense_id, "title": title, "description": title,
         "amount": expense.amount, "paid_by_id": paid_by,
         "project_id": expense.project_id, "split_ids": split_ids_str,
         "currency": expense.currency or "PLN", "original_amount": original_amt,
+        "created_at": created_at,
     })
 
 @app.delete("/api/expenses/{expense_id}")

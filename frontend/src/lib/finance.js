@@ -17,6 +17,43 @@ export function calculateBalances(members, expenses) {
   return bal;
 }
 
+export function calculateMemberBreakdown(members, expenses, memberId) {
+  const shares = [];
+  const paidForOthers = [];
+  let totalShare = 0;
+  let totalPaid = 0;
+
+  expenses.forEach(expense => {
+    const splitIds = expense.splitIds && expense.splitIds.length > 0
+      ? expense.splitIds
+      : members.map(member => member.id);
+    const share = splitIds.includes(memberId) && splitIds.length > 0
+      ? expense.amount / splitIds.length
+      : 0;
+
+    if (share > 0 || splitIds.includes(memberId)) {
+      shares.push({ expense, amount: share });
+      totalShare += share;
+    }
+
+    if (expense.payerId === memberId) {
+      totalPaid += expense.amount;
+      const amountForOthers = expense.amount - share;
+      if (amountForOthers > EPSILON) {
+        paidForOthers.push({ expense, amount: amountForOthers });
+      }
+    }
+  });
+
+  return {
+    shares,
+    paidForOthers,
+    totalShare,
+    totalPaid,
+    balance: calculateBalances(members, expenses)[memberId] || 0,
+  };
+}
+
 export function calculateTransfers(balances, members) {
   const debtors = members
     .map(m => ({ ...m, bal: balances[m.id] || 0 }))

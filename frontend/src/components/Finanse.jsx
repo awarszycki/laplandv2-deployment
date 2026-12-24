@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
-import { LuWallet, LuArrowLeftRight, LuArrowRight, LuReceipt } from "react-icons/lu";
+import { LuWallet, LuArrowLeftRight, LuArrowRight, LuArrowUpRight, LuReceipt } from "react-icons/lu";
 import ConfirmDialog from "./ConfirmDialog";
+import MemberExpenseDialog from "./MemberExpenseDialog";
 import { calculateBalances, calculateTransfers } from "../lib/finance";
 import { getAvatarColor, initials } from "../lib/colors";
 
@@ -18,6 +19,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [selectedMember, setSelectedMember] = useState(null);
 
   useEffect(() => {
     if (members.length > 0 && !form.payerId) {
@@ -123,13 +125,20 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
               const b = balances[m.id] || 0;
               const cls = b > 0.01 ? "plus" : b < -0.01 ? "minus" : "zero";
               return (
-                <div key={m.id} className="balance-item">
+                <button
+                  key={m.id}
+                  type="button"
+                  className="balance-item balance-item-button"
+                  onClick={() => setSelectedMember(m)}
+                  aria-label={`Pokaż szczegóły rozliczenia: ${m.name}`}
+                >
                   <div className="avatar avatar-lg" style={{ background: getAvatarColor(m.id), margin: "0 auto 8px" }}>
                     {initials(m.name)}
                   </div>
                   <div className="balance-name">{m.name}</div>
                   <div className={`balance-amount ${cls}`}>{b.toFixed(2)} zł</div>
-                </div>
+                  <span className="balance-details-link">Szczegóły <LuArrowUpRight size={14} /></span>
+                </button>
               );
             })}
           </div>
@@ -302,6 +311,15 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
         onConfirm={handleDeleteConfirmed}
         onCancel={() => setDeleteConfirm(null)}
       />
+
+      {selectedMember && (
+        <MemberExpenseDialog
+          member={selectedMember}
+          members={members}
+          expenses={expenses}
+          onClose={() => setSelectedMember(null)}
+        />
+      )}
     </div>
   );
 }
