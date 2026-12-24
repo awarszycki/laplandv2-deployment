@@ -103,3 +103,4 @@ Healthcheck: `GET /health` (backend; sprawdza też połączenie z bazą, 503 gdy
 6. **Interfejs aplikacji jest po polsku** — nowe teksty w UI piszemy po polsku.
 7. **Przy większych przebudowach najpierw przedstaw plan** i poczekaj na akceptację.
 8. **Twarde blokady** w `.claude/settings.json` (`permissions.deny`): zakaz `ssh`, `scp`, `rsync` (laptop ma klucz roota do serwera produkcyjnego — agent nie łączy się z serwerem), zakaz `git push` na `main` i `git push --force`/`-f`, zakaz czytania głównego `.env` (hasła bazy) i `~/.ssh`. Nie obchodź tych blokad ani ich nie usuwaj.
+9. **Każdy PR, który zmienia moduły, endpointy, schemat bazy, konfigurację Dockera/Caddy albo sposób uruchamiania, w tym samym PR aktualizuje `CLAUDE.md`.** W opisie PR zawsze dodaj sekcję **„Do zrobienia na serwerze”** (migracja SQL, nowe wolumeny, zmienne, ręczne kroki) albo „brak”. Szablon opisu: `.github/pull_request_template.md`.
