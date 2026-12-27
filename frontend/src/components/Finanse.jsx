@@ -3,6 +3,7 @@ import { LuWallet, LuArrowLeftRight, LuArrowRight, LuArrowUpRight, LuReceipt } f
 import ConfirmDialog from "./ConfirmDialog";
 import MemberExpenseDialog from "./MemberExpenseDialog";
 import { calculateBalances, calculateTransfers } from "../lib/finance";
+import { formatAmount } from "../lib/format";
 import { getAvatarColor, initials } from "../lib/colors";
 
 const EUR_TO_PLN = 4.35;
@@ -132,11 +133,11 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
                   onClick={() => setSelectedMember(m)}
                   aria-label={`Pokaż szczegóły rozliczenia: ${m.name}`}
                 >
-                  <div className="avatar avatar-lg" style={{ background: getAvatarColor(m.id), margin: "0 auto 8px" }}>
+                  <div className="avatar avatar-lg" style={{ background: getAvatarColor(m.id) }}>
                     {initials(m.name)}
                   </div>
                   <div className="balance-name">{m.name}</div>
-                  <div className={`balance-amount ${cls}`}>{b.toFixed(2)} zł</div>
+                  <div className={`balance-amount ${cls}`}>{formatAmount(b)}<span className="stat-unit">zł</span></div>
                   <span className="balance-details-link">Szczegóły <LuArrowUpRight size={14} /></span>
                 </button>
               );
@@ -155,7 +156,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
                 <strong>{t.from}</strong>
                 <span className="transfer-arrow"><LuArrowRight size={15} /></span>
                 <strong>{t.to}</strong>
-                <span className="transfer-amount">{t.amount.toFixed(2)} zł</span>
+                <span className="transfer-amount">{formatAmount(t.amount)}<span className="stat-unit">zł</span></span>
               </li>
             ))}
           </ul>
@@ -164,7 +165,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
 
       {/* === WYDATKI === */}
       <div className="card">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "4px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "16px" }}>
           <div className="card-title" style={{ margin: 0, paddingBottom: 0, border: "none" }}>
             <span><LuReceipt size={16} /></span> Wydatki ({expenses.length})
           </div>
@@ -212,7 +213,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
               </div>
               {form.currency === "EUR" && form.amount && (
                 <div style={{ fontSize: "14px", color: "var(--text-dim)", marginTop: "6px" }}>
-                  ≈ {amountPLN.toFixed(2)} zł (kurs {EUR_TO_PLN})
+                  ≈ {formatAmount(amountPLN)} zł (kurs {EUR_TO_PLN})
                 </div>
               )}
             </div>
@@ -276,11 +277,11 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
                 <div className="expense-meta">
                   zapłacił(a) {getName(e.payerId)}
                   {e.splitIds?.length > 0 ? ` · ${splitLabel(e.splitIds)}` : ""}
-                  {e.currency === "EUR" && e.original_amount ? ` · ${e.original_amount.toFixed(2)} €` : ""}
+                  {e.currency === "EUR" && e.original_amount ? ` · ${formatAmount(e.original_amount)} €` : ""}
                 </div>
               </div>
               <div className="expense-end-block">
-                <span className="expense-amount">{e.amount.toFixed(2)} zł</span>
+                <span className="expense-amount">{formatAmount(e.amount)}<span className="stat-unit">zł</span></span>
                 <div className="expense-actions-row">
                   <button className="btn-icon-action btn-edit-icon" onClick={() => startEdit(e)} title="Edytuj">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

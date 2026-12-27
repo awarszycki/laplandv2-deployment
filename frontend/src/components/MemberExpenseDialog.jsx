@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 import { LuX } from "react-icons/lu";
 import { calculateMemberBreakdown } from "../lib/finance";
+import { formatAmount } from "../lib/format";
 
-function formatAmount(amount) {
-  return `${amount.toFixed(2)} zł`;
+function formatPLN(amount) {
+  return `${formatAmount(amount)}\u00a0zł`;
 }
 
 function formatDate(date) {
@@ -67,8 +68,8 @@ export default function MemberExpenseDialog({ member, members, expenses, onClose
                       <span>{formatDate(expense.date)} · zapłacił(a) {getPayerName(expense.payerId)}</span>
                     </div>
                     <div className="member-expense-row-amounts">
-                      <span>{formatAmount(expense.amount)} łącznie</span>
-                      <strong>{formatAmount(amount)} udziału</strong>
+                      <span>{formatPLN(expense.amount)} łącznie</span>
+                      <strong>{formatPLN(amount)} udziału</strong>
                     </div>
                   </li>
                 ))}
@@ -89,7 +90,7 @@ export default function MemberExpenseDialog({ member, members, expenses, onClose
                       <span>{formatDate(expense.date)}</span>
                     </div>
                     <div className="member-expense-row-amounts">
-                      <strong>{formatAmount(amount)}</strong>
+                      <strong>{formatPLN(amount)}</strong>
                       <span>za innych</span>
                     </div>
                   </li>
@@ -100,10 +101,10 @@ export default function MemberExpenseDialog({ member, members, expenses, onClose
         </div>
 
         <footer className="member-expense-summary">
-          <div><span>Suma udziałów</span><strong>{formatAmount(breakdown.totalShare)}</strong></div>
-          <div><span>Suma zapłaconych</span><strong>{formatAmount(breakdown.totalPaid)}</strong></div>
+          <div><span>Suma udziałów</span><strong>{formatPLN(breakdown.totalShare)}</strong></div>
+          <div><span>Suma zapłaconych</span><strong>{formatPLN(breakdown.totalPaid)}</strong></div>
           <div className="member-expense-balance">
-            <span>Saldo</span><strong>{formatAmount(breakdown.balance)}</strong>
+            <span>Saldo</span><strong>{formatPLN(breakdown.balance)}</strong>
           </div>
         </footer>
       </section>

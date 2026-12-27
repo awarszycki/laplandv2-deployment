@@ -9,12 +9,11 @@ export function LogoMark({ size = 40, ...props }) {
   );
 }
 
-// Sam znak (nagłówek) albo znak + słowo + opcjonalne hasło (ekran wyboru wyprawy)
-export default function Logo({ size, wordmark = false, tagline = false }) {
-  if (!wordmark) return <LogoMark size={size} role="img" aria-label="Lapplanner" />;
+// Znak + słowo: `inline` w jednym wierszu (nagłówek), inaczej w pionie z opcjonalnym hasłem (wybór wyprawy)
+export default function Logo({ size, inline = false, tagline = false }) {
   return (
     <div className="logo">
-      <div className="logo-lockup" role="img" aria-label="Lapplanner">
+      <div className={`logo-lockup${inline ? " inline" : ""}`} role="img" aria-label="Lapplanner">
         <LogoMark size={size} aria-hidden="true" />
         <span className="logo-word" aria-hidden="true">Lapplanner</span>
       </div>

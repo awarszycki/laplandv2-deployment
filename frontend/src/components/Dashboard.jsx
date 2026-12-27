@@ -379,34 +379,32 @@ export default function Dashboard({ project, onBack }) {
 
       <header className="app-header">
         <div className="header-inner">
-          <div className="header-brand" onClick={onBack} style={{ cursor: "pointer" }}>
-            <div className="brand-icon">
-              <Logo size={32} />
-            </div>
-            <div className="brand-text">
-              <h1>{project.name}</h1>
-              {project.description && <span className="subtitle">{project.description}</span>}
-            </div>
-          </div>
+          <button type="button" className="header-logo" onClick={onBack} title="Lista wypraw">
+            <Logo size={34} inline />
+          </button>
 
           <nav className="tab-nav desktop-only">
             {TABS.map(t => (
               <button key={t.id} className={`tab-btn ${tab === t.id ? "active" : ""}`}
                 onClick={() => setTab(t.id)}>
-                <span className="tab-icon">{t.icon}</span>
-                <span>{t.label}</span>
+                {t.label}
               </button>
             ))}
           </nav>
 
           {/* Tylko przycisk powrotu — usuwanie projektu jest wyłącznie w liście wypraw */}
-          <button className="btn btn-outline btn-sm back-to-trips-btn" onClick={onBack}>
+          <button className="back-to-trips-btn" onClick={onBack}>
             ← Wyprawy
           </button>
         </div>
       </header>
 
       <main className="app-main">
+        <div className={`trip-title${tab === "ekipa" ? "" : " compact"}`}>
+          {tab === "ekipa" && project.description && <p>{project.description}</p>}
+          <h1>{project.name}</h1>
+        </div>
+
         {tab === "ekipa" && (
           <Ekipa
             header={<SelectedRoutesCard routes={routes} onOpen={openRoute} />}

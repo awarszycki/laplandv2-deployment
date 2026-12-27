@@ -10,8 +10,8 @@ const token = (name) => {
   return m[1]
 }
 const BG = token('--bg')
-const PROFILE = token('--accent')
-const DOT = token('--c-2')
+const PROFILE = token('--text')
+const DOT = token('--highlight')
 
 // rx: zaokrąglenie tła, scale: wielkość znaku względem środka, r / stroke: kropka
 function icon({ rx = 14, scale = 1, r = 5.5, stroke = 2.5 } = {}) {
