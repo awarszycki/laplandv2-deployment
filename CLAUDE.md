@@ -37,6 +37,8 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
     ├── .env.local            # tylko lokalnie, w .gitignore: VITE_MAPY_API_KEY=… (opcjonalnie)
     ├── vite.config.js
     ├── index.html
+    ├── scripts/generate-icons.mjs  # `npm run icons`: ikony w public/ z SVG i tokenów App.css
+    ├── public/               # favicon.svg/.ico, apple-touch-icon, icon-*.png (generowane), manifest.webmanifest (ręcznie)
     └── src/
         ├── main.jsx, App.jsx, App.css
         ├── api.js            # klient API — obecnie NIEUŻYWANY (komponenty wołają fetch("/api/...") bezpośrednio)
@@ -48,6 +50,7 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
         │   └── colors.js         # wybór koloru avatara (tokeny --c-1…--c-8 w App.css)
         └── components/
+            ├── Logo.jsx          # logo (inline SVG): sam znak w nagłówku, znak + słowo + hasło na ekranie wyboru
             ├── ProjectSelector.jsx, DeleteProjectDialog.jsx, ConfirmDialog.jsx
             ├── Dashboard.jsx     # ładuje dane projektu, trzyma handlery CRUD; zakładki Ekipa / Finanse / Ekwipunek / Pliki / Trasy
             ├── Ekipa.jsx         # uczestnicy (+ rozwijana lista plików uczestnika); na górze SelectedRoutesCard
@@ -118,6 +121,12 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **UI:** zakładka „Trasy” (piąta, `React.lazy` — Leaflet tylko tam). Lista kart tras głównych (nazwa, odznaka rodzaju, dzień, dystans, podejścia, czas, miniatura profilu, liczba wersji, głosy, komentarze); gdy wybrano wersję, karta grupy pokazuje tę wersję; wybrane przypięte na górze z odznaką, potem sortowanie po dniu; filtry rodzaj/dzień. Karta „Wybrane trasy” na górze Ekipy otwiera szczegóły (`Dashboard.openRoute` → `Trasy` `openRouteId`). W szczegółach karta „Decyzja ekipy” (kim jesteś, +1 z avatarami głosujących, „Wybierz ten wariant” / „Cofnij wybór”) i komentarze na dole. Szczegóły (w wersji: baner „Zmieniona wersja trasy…” + „Porównaj z oryginałem”; na dole lista wersji z różnicą dystansu i podejść, „Porównaj”, „Zaproponuj zmianę”): mapa (na telefonie 50vh), kafelki statystyk, profil wysokości (SVG; przesuwanie po profilu pokazuje punkt na mapie; rower — kolory pasm nachylenia z `GRADE_BANDS`), opis, „Pobierz GPX”, edycja, usuwanie. „Proponuje” korzysta z tego samego `localStorage` co „Dodaje” w Plikach (`lib/identity.js`).
 - **Mapa (`RouteMap.jsx`, `lib/mapTiles.js`):** Mapy.com mapset `outdoor` (domyślnie, retina `256@2x`) i `winter` (bez retina), URL `https://api.mapy.com/v1/maptiles/{mapset}/256/{z}/{x}/{y}?apikey=…`. Wymagane: logo Mapy.com (klikalne → mapy.com, ≥ 30 px, z `api.mapy.com/img/api/logo.svg`) i „© Seznam.cz a.s. a další” → `api.mapy.com/copyright`. Warunki: zakaz cache'owania/proxy kafelków; 250 000 kafelków/mies. darmowo, po wyczerpaniu usługa stoi do końca miesiąca. Przy złym kluczu API zwraca 403 **z obrazkiem PNG** (Leaflet nie zgłasza błędu), więc `checkMapy()` raz na sesję pobiera jeden kafelek; brak klucza / błąd → **OpenTopoMap** (CC-BY-SA, maks. zoom 17, bez gwarancji, bez masowego pobierania) z dopiskiem „Mapa zastępcza”. Na ekranach dotykowych mapa zablokowana do dotknięcia (nie przechwytuje przewijania); na komputerze zoom kółkiem po kliknięciu.
 - **Klucz Mapy.com:** w panelu Mapy.com ogranicz go do Referer `lapplanner.tech` i `localhost:*` — trafia do JS w przeglądarce (za Basic Auth). Produkcja: `VITE_MAPY_API_KEY=…` w głównym `.env` obok `docker-compose.yml` → `build.args` → `ARG` w `frontend/Dockerfile`. Lokalnie: `frontend/.env.local`. Bez klucza wszystko działa na OpenTopoMap.
+
+### Logo i ikony
+
+- Znak „Profil wysokości” (`Logo.jsx`): kolory z tokenów `App.css` — profil `--accent`, kropka `--logo-dot` (= `--c-2`), obwódka kropki `--logo-bg` (= tło, na którym stoi znak). W nagłówku znak stoi na ciemnym kafelku, bo akcent na niebieskim gradiencie ma za mały kontrast (1,9–3,0:1).
+- Ikony w `frontend/public/` generuje `cd frontend && npm run icons` (`@resvg/resvg-js`, tylko dev) — **nie edytuj ich ręcznie**; uruchom po zmianie znaku lub tokenów `--bg`, `--accent`, `--c-2` i zacommituj wynik. Favicon ma większą kropkę (czytelność w 16 px), `apple-touch-icon` pełne tło (iOS sam zaokrągla), `icon-maskable-512` margines na przycięcie w Androidzie.
+- `manifest.webmanifest`: `theme_color` = `--header-from` (tak samo jak `<meta name="theme-color">`), `background_color` = `--bg` — przy zmianie tokenów popraw ręcznie. Link w `index.html` musi mieć `crossorigin="use-credentials"`, inaczej Basic Auth zwraca 401. `display: browser` — skrót otwiera się w zwykłej przeglądarce.
 
 ## Uruchomienie lokalne
 

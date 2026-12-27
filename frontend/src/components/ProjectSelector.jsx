@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import DeleteProjectDialog from "./DeleteProjectDialog";
+import Logo from "./Logo";
 import { getAvatarColor, initials } from "../lib/colors";
 
 export default function ProjectSelector({ onSelectProject }) {
@@ -53,14 +54,9 @@ export default function ProjectSelector({ onSelectProject }) {
     <div className="login-screen">
       <div className="app-bg-overlay" style={{ backgroundImage: "url('/image_44d1c1.jpg')" }} />
 
-      <div className="login-logo">
-        <svg className="w-12 h-12 text-aurora mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5"
-            d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-        </svg>
-      </div>
-      <div className="login-title">Lapplanner</div>
-      <div className="login-sub">Zarządzanie wyjazdami</div>
+      <h1 className="login-logo">
+        <Logo size={96} wordmark tagline />
+      </h1>
 
       <div style={{ width: "100%", maxWidth: "480px", display: "flex", flexDirection: "column", gap: "16px", zIndex: 10 }}>
 
