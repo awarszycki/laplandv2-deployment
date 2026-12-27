@@ -9,6 +9,11 @@ import '@fontsource/saira-semi-condensed/latin-600.css'
 import '@fontsource/saira-semi-condensed/latin-ext-600.css'
 import '@fontsource/saira-semi-condensed/latin-700.css'
 import '@fontsource/saira-semi-condensed/latin-ext-700.css'
+// Normalna szerokość: tylko liczby i nagłówki (--font-number, --font-heading)
+import '@fontsource/saira/latin-700.css'
+import '@fontsource/saira/latin-ext-700.css'
+import '@fontsource/saira/latin-800.css'
+import '@fontsource/saira/latin-ext-800.css'
 import './App.css'
 import App from './App.jsx'
 

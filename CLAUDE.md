@@ -43,6 +43,7 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         ├── main.jsx, App.jsx, App.css
         ├── api.js            # klient API — obecnie NIEUŻYWANY (komponenty wołają fetch("/api/...") bezpośrednio)
         ├── lib/
+        │   ├── format.js         # formatAmount: liczby po polsku („4 190,89”) — bez Reacta
         │   ├── finance.js        # czysta logika rozliczeń (salda, kto komu ile, szczegóły kosztów osoby) — bez Reacta
         │   ├── attachments.js    # kategorie, dozwolone typy, formatowanie, URL-e plików — bez Reacta
         │   ├── routes.js         # trasy: rodzaje, czas, nachylenie, wersje, różnice, formatowanie — bez Reacta
@@ -50,7 +51,7 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
         │   └── colors.js         # wybór koloru avatara (tokeny --c-1…--c-8 w App.css)
         └── components/
-            ├── Logo.jsx          # logo (inline SVG): sam znak w nagłówku, znak + słowo + hasło na ekranie wyboru
+            ├── Logo.jsx          # logo (inline SVG): znak + słowo w nagłówku, z hasłem na ekranie wyboru
             ├── ProjectSelector.jsx, DeleteProjectDialog.jsx, ConfirmDialog.jsx
             ├── Dashboard.jsx     # ładuje dane projektu, trzyma handlery CRUD; zakładki Ekipa / Finanse / Ekwipunek / Pliki / Trasy
             ├── Ekipa.jsx         # uczestnicy (+ rozwijana lista plików uczestnika); na górze SelectedRoutesCard
@@ -122,11 +123,22 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **Mapa (`RouteMap.jsx`, `lib/mapTiles.js`):** Mapy.com mapset `outdoor` (domyślnie, retina `256@2x`) i `winter` (bez retina), URL `https://api.mapy.com/v1/maptiles/{mapset}/256/{z}/{x}/{y}?apikey=…`. Wymagane: logo Mapy.com (klikalne → mapy.com, ≥ 30 px, z `api.mapy.com/img/api/logo.svg`) i „© Seznam.cz a.s. a další” → `api.mapy.com/copyright`. Warunki: zakaz cache'owania/proxy kafelków; 250 000 kafelków/mies. darmowo, po wyczerpaniu usługa stoi do końca miesiąca. Przy złym kluczu API zwraca 403 **z obrazkiem PNG** (Leaflet nie zgłasza błędu), więc `checkMapy()` raz na sesję pobiera jeden kafelek; brak klucza / błąd → **OpenTopoMap** (CC-BY-SA, maks. zoom 17, bez gwarancji, bez masowego pobierania) z dopiskiem „Mapa zastępcza”. Na ekranach dotykowych mapa zablokowana do dotknięcia (nie przechwytuje przewijania); na komputerze zoom kółkiem po kliknięciu.
 - **Klucz Mapy.com:** w panelu Mapy.com ogranicz go do Referer `lapplanner.tech` i `localhost:*` — trafia do JS w przeglądarce (za Basic Auth). Produkcja: `VITE_MAPY_API_KEY=…` w głównym `.env` obok `docker-compose.yml` → `build.args` → `ARG` w `frontend/Dockerfile`. Lokalnie: `frontend/.env.local`. Bez klucza wszystko działa na OpenTopoMap.
 
+### Wygląd (tokeny w `App.css`)
+
+- **Styl:** ciemny, sportowy, inspirowany aplikacją UTMB (inspiracja, nie kopia: bez ich logo, nazw, zdjęć i krojów). Wszystkie kolory, kroje i skala są w tokenach w `:root`.
+- **Kroje:** Saira 700/800 (`--font-number`, `--font-heading`) tylko do liczb, nagłówków i tytułu wyprawy; Saira Semi Condensed do etykiet, przycisków i tekstu. Oba z npm (`@fontsource`), bez CDN.
+- **Skala:** `--fs-stat` 28/32 px, `--fs-section` 22/26 px, `--fs-hero`, `--fs-label` 12/13 px (telefon / od 769 px). Najmniejszy tekst w interfejsie: 12 px (wyjątek: atrybucja mapy).
+- **Kolory:** `--highlight` (pomarańczowy: aktywna zakładka, główny przycisk, wyróżnienia, „Łącznie”) zawsze z ciemnym tekstem `--text-on-badge`; `--accent` (niebieski) **tylko dla linków**; aktywny chip — białe wypełnienie. Gradient marki `--brand-1…3`: biały tekst na `--brand-3` nie spełnia kontrastu, dlatego nagłówek na telefonie kończy się `--brand-3-deep`.
+- **Kontrast:** tekst drugorzędny ≥ 7:1, pozostały ≥ 4,5:1 — sprawdź przy zmianie tokenów.
+- **Skośne krawędzie** (`clip-path`): blok logo, `.badge`, `.stat-tile` (krawędź kafelka to tło + `::before`, bo `clip-path` ucina obramowanie; kolor wnętrza przez `--tile`).
+- **Tytuł wyprawy** (`.trip-title` w `Dashboard.jsx`): duży w Ekipie, jedna linia w pozostałych zakładkach.
+- **Kwoty i kilogramy** przez `formatAmount` z `lib/format.js`.
+
 ### Logo i ikony
 
-- Znak „Profil wysokości” (`Logo.jsx`): kolory z tokenów `App.css` — profil `--accent`, kropka `--logo-dot` (= `--c-2`), obwódka kropki `--logo-bg` (= tło, na którym stoi znak). W nagłówku znak stoi na ciemnym kafelku, bo akcent na niebieskim gradiencie ma za mały kontrast (1,9–3,0:1).
-- Ikony w `frontend/public/` generuje `cd frontend && npm run icons` (`@resvg/resvg-js`, tylko dev) — **nie edytuj ich ręcznie**; uruchom po zmianie znaku lub tokenów `--bg`, `--accent`, `--c-2` i zacommituj wynik. Favicon ma większą kropkę (czytelność w 16 px), `apple-touch-icon` pełne tło (iOS sam zaokrągla), `icon-maskable-512` margines na przycięcie w Androidzie.
-- `manifest.webmanifest`: `theme_color` = `--header-from` (tak samo jak `<meta name="theme-color">`), `background_color` = `--bg` — przy zmianie tokenów popraw ręcznie. Link w `index.html` musi mieć `crossorigin="use-credentials"`, inaczej Basic Auth zwraca 401. `display: browser` — skrót otwiera się w zwykłej przeglądarce.
+- Znak „Profil wysokości” (`Logo.jsx`): kolory z tokenów `App.css` — profil `--text`, kropka `--logo-dot` (= `--highlight`), obwódka kropki `--logo-bg` (= tło, na którym stoi znak). `inline` = znak i słowo w jednym wierszu (nagłówek), bez niego układ pionowy z hasłem (wybór wyprawy).
+- Ikony w `frontend/public/` generuje `cd frontend && npm run icons` (`@resvg/resvg-js`, tylko dev) — **nie edytuj ich ręcznie**; uruchom po zmianie znaku lub tokenów `--bg`, `--text`, `--highlight` i zacommituj wynik. Favicon ma większą kropkę (czytelność w 16 px), `apple-touch-icon` pełne tło (iOS sam zaokrągla), `icon-maskable-512` margines na przycięcie w Androidzie.
+- `manifest.webmanifest`: `theme_color` = `--brand-1` (tak samo jak `<meta name="theme-color">`), `background_color` = `--bg` — przy zmianie tokenów popraw ręcznie. Link w `index.html` musi mieć `crossorigin="use-credentials"`, inaczej Basic Auth zwraca 401. `display: browser` — skrót otwiera się w zwykłej przeglądarce.
 
 ## Uruchomienie lokalne
 

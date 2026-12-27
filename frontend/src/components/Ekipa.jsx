@@ -3,6 +3,7 @@ import { useState } from "react";
 import { LuSwords, LuLayoutDashboard, LuPencil, LuTrash2 } from "react-icons/lu";
 
 import { getAvatarColor, initials } from "../lib/colors";
+import { formatAmount } from "../lib/format";
 import { attachmentsForMember } from "../lib/attachments";
 import AttachmentList from "./AttachmentList";
 
@@ -69,7 +70,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
           </div>
           <div className="stat-tile stat">
             <div className="stat-label">Łącznie</div>
-            <div className="stat-value warn">{totalSpent.toFixed(2)}<span className="stat-unit">zł</span></div>
+            <div className="stat-value total">{formatAmount(totalSpent)}<span className="stat-unit">zł</span></div>
           </div>
         </div>
       </div>
@@ -128,7 +129,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
                 <div className="stat-row">
                   <div className="stat">
                     <div className="stat-label">Zapłacił(a)</div>
-                    <div className="stat-value sm warn">{paid.toFixed(2)}<span className="stat-unit">zł</span></div>
+                    <div className="stat-value sm">{formatAmount(paid)}<span className="stat-unit">zł</span></div>
                   </div>
                   <div className="stat">
                     <div className="stat-label">Ekwipunek</div>

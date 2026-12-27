@@ -16,11 +16,17 @@ import {
   isSelected, voteCount,
 } from "../lib/routes";
 
+// „5 h 15 min” → duże cyfry, małe jednostki
+function withUnits(text) {
+  return text.split(/([^\d\s,.–-]+)/).filter(part => part.trim()).map((part, i) =>
+    /\d/.test(part) ? part.trim() : <span key={i} className="stat-unit">{part}</span>);
+}
+
 function Stat({ label, value, sub }) {
   return (
     <div className="stat-tile">
       <div className="stat-label">{label}</div>
-      <div className="stat-value sm">{value}</div>
+      <div className="stat-value sm">{withUnits(value)}</div>
       {sub && <div className="route-stat-sub">{sub}</div>}
     </div>
   );
@@ -236,7 +242,7 @@ export default function RouteDetail({
         <Stat label="Podejścia" value={formatMeters(route.ascent_m)} />
         <Stat label="Zejścia" value={formatMeters(route.descent_m)} />
         <Stat label="Czas (szac.)" value={formatDuration(estimateMinutes(route))} sub={timeSub} />
-        <Stat label="Wysokość" value={route.min_ele_m == null ? "—" : `${route.min_ele_m}–${formatMeters(route.max_ele_m)}`} sub="min – max" />
+        <Stat label="Maks. wysokość" value={formatMeters(route.max_ele_m)} sub={route.min_ele_m == null ? null : `min. ${formatMeters(route.min_ele_m)}`} />
         {route.kind === "bike" && <Stat label="Maks. nachylenie" value={formatGrade(route.max_grade_pct)} sub="na odcinku 100 m" />}
       </div>
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import { getAvatarColor } from "../lib/colors";
+import { formatAmount } from "../lib/format";
 import {
   LuShirt, LuTent, LuUtensils, LuCompass,
   LuBatteryFull, LuDroplets, LuLuggage, LuFileText,
@@ -36,7 +37,7 @@ function sumWeight(items) {
   return items.reduce((s, i) => s + (i.weight_g || 0), 0);
 }
 function gToKg(g) {
-  return (g / 1000).toFixed(2);
+  return formatAmount(g / 1000);
 }
 
 function ProgressBar({ done, total }) {
