@@ -8,6 +8,7 @@ import {
   ROUTE_KINDS, estimateMinutes, formatDistance, formatDuration, formatMeters, versionsLabel,
   isSelected, voteCount,
 } from "../lib/routes";
+import Reveal from "./Reveal";
 
 const NO_DAY = "none";   // filtr „bez dnia”
 
@@ -188,7 +189,7 @@ export default function Trasy({
         </button>
       )}
 
-      <div className="card">
+      <Reveal id="trasy-lista" className="card">
         <div className="card-title">
           <span><LuRoute size={16} /></span> Trasy wyprawy ({roots.length})
         </div>
@@ -231,7 +232,7 @@ export default function Trasy({
             ))}
           </ul>
         )}
-      </div>
+      </Reveal>
     </div>
   );
 }

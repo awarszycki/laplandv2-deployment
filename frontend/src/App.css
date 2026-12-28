@@ -99,6 +99,17 @@
   --c-6: #f472b6;   /* różowy */
   --c-7: #2dd4bf;   /* turkusowy */
   --c-8: #f87171;   /* czerwony */
+
+  /* Ruch: czasy i krzywe. Animujemy tylko transform i opacity; wejścia są jednorazowe
+     (Reveal.jsx + lib/motion.js), przy prefers-reduced-motion wszystko w stanie końcowym. */
+  --dur-fast:      150ms;   /* kolor, tło, obramowanie po najechaniu */
+  --dur-base:      250ms;   /* małe zmiany stanu */
+  --dur-enter:     600ms;   /* wejście sekcji */
+  --dur-draw:      900ms;   /* rysowanie linii (profil) */
+  --ease-out-soft: cubic-bezier(.2, .7, .2, 1);   /* szybki start, miękkie lądowanie */
+  --ease-in-out:   cubic-bezier(.4, 0, .2, 1);
+  --enter-shift:   14px;    /* o ile sekcja wjeżdża z dołu */
+  --stagger:       60ms;    /* odstęp między kolejnymi sekcjami */
 }
 
 /* Natywne kontrolki (strzałki pól liczbowych, checkboxy, listy) w ciemnym wariancie */
@@ -1129,6 +1140,19 @@ input.name-input {
   animation: fadeIn 0.2s ease-out forwards;
 }
 
+/* ── Wejście sekcji (Reveal.jsx) ──
+   Stan bazowy = stan końcowy. Klasy dodaje JS: .reveal-wait (czeka na wjazd w ekran — tylko opacity)
+   i .reveal-run (animacja). Po animationend obie znikają, więc na elemencie nie zostaje transform. */
+.reveal-wait { opacity: 0; }
+.reveal-run {
+  animation: revealIn var(--dur-enter) var(--ease-out-soft) both;
+  animation-delay: calc(var(--reveal-order, 0) * var(--stagger));
+}
+@keyframes revealIn {
+  from { opacity: 0; transform: translateY(var(--enter-shift)); }
+  to   { opacity: 1; transform: none; }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1136,6 +1160,8 @@ input.name-input {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* Gdyby ustawienie zmieniło się w trakcie czekania na wjazd w ekran — treść i tak widoczna */
+  .reveal-wait { opacity: 1; }
 }
 
 /* Utility classes dla SVG ikon */

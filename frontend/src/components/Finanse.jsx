@@ -5,6 +5,7 @@ import MemberExpenseDialog from "./MemberExpenseDialog";
 import { calculateBalances, calculateTransfers } from "../lib/finance";
 import { formatAmount } from "../lib/format";
 import { getAvatarColor, initials } from "../lib/colors";
+import Reveal from "./Reveal";
 
 const EUR_TO_PLN = 4.35;
 
@@ -116,7 +117,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
 
       {/* === BILANS === */}
-      <div className="card">
+      <Reveal id="finanse-bilans" className="card">
         <div className="card-title"><span><LuWallet size={16} /></span> Bilans</div>
         {members.length === 0 ? (
           <div className="empty-state">Najpierw dodaj uczestników w zakładce Ekipa</div>
@@ -144,11 +145,11 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
             })}
           </div>
         )}
-      </div>
+      </Reveal>
 
       {/* === PRZELEWY === */}
       {transfers.length > 0 && (
-        <div className="card">
+        <Reveal id="finanse-przelewy" order={1} className="card">
           <div className="card-title"><span><LuArrowLeftRight size={16} /></span> Przelewy</div>
           <ul className="transfer-list">
             {transfers.map((t, i) => (
@@ -160,11 +161,11 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
               </li>
             ))}
           </ul>
-        </div>
+        </Reveal>
       )}
 
       {/* === WYDATKI === */}
-      <div className="card">
+      <Reveal id="finanse-wydatki" order={2} className="card">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "16px" }}>
           <div className="card-title" style={{ margin: 0, paddingBottom: 0, border: "none" }}>
             <span><LuReceipt size={16} /></span> Wydatki ({expenses.length})
@@ -300,7 +301,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
             </li>
           ))}
         </ul>
-      </div>
+      </Reveal>
 
       <ConfirmDialog
         isOpen={deleteConfirm !== null}

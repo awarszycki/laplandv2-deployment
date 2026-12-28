@@ -7,6 +7,7 @@ import {
   hasAllowedExtension, formatSize, attachmentsForMember,
 } from "../lib/attachments";
 import { loadCurrentMember, saveCurrentMember } from "../lib/identity";
+import Reveal from "./Reveal";
 
 const ALL = "all";   // „dla wszystkich” w formularzu i filtrze
 
@@ -160,7 +161,7 @@ export default function Pliki({ projectId, members, attachments, onAddAttachment
       </div>
 
       {/* ── Lista ── */}
-      <div className="card">
+      <Reveal id="pliki-lista" className="card">
         <div className="card-title">
           <span><LuFolderOpen size={16} /></span> Załączniki wyprawy ({attachments.length})
         </div>
@@ -186,7 +187,7 @@ export default function Pliki({ projectId, members, attachments, onAddAttachment
         )}
 
         <AttachmentList attachments={filtered} members={members} onDelete={onDeleteAttachment} />
-      </div>
+      </Reveal>
     </div>
   );
 }
