@@ -3,10 +3,11 @@ import { forwardRef } from "react";
 // Punkt na szczycie profilu, w nakładce HTML nad wykresem (rodzic: position: relative).
 // Nie w SVG: animowany transform wewnątrz SVG przelicza w Chromium układ w każdej klatce.
 // Nakładka ma rozmiar wykresu, więc translate w % jest ułamkiem wykresu i nie zależy od skali.
+// top — indeks szczytu w pts (lib/profile.js: smoothProfile), z oryginalnych danych, nie najwyższy punkt linii.
 // Stan bazowy = kropka na szczycie; podczas rysowania jedzie na czole linii (rideToSummit).
 // pts i width × height — we współrzędnych viewBox.
-const ProfileDot = forwardRef(function ProfileDot({ pts, width, height }, ref) {
-  const [x, y] = pts[summitIndex(pts)];
+const ProfileDot = forwardRef(function ProfileDot({ pts, top, width, height }, ref) {
+  const [x, y] = pts[top];
   return (
     <span ref={ref} className="draw-dot" aria-hidden="true">
       <span className="profile-dot" style={{ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` }} />
@@ -15,20 +16,12 @@ const ProfileDot = forwardRef(function ProfileDot({ pts, width, height }, ref) {
 });
 export default ProfileDot;
 
-// Oś Y w SVG rośnie w dół — szczyt ma najmniejsze y
-function summitIndex(pts) {
-  let top = 0;
-  pts.forEach((p, i) => { if (p[1] < pts[top][1]) top = i; });
-  return top;
-}
-
-const MAX_FRAMES = 90;
+const MAX_FRAMES = 240;   // tyle, żeby kropka nie ścinała stromych zboczy na szerokim ekranie
 
 // Przejazd kropki od startu do szczytu, zsynchronizowany z drawLine (clip-path w App.css).
 // Czoło linii ma x = krzywa(t) · szerokość, więc krzywa jest ustawiona dla całej animacji
 // (options.easing), offset = ułamek szerokości, a między punktami kluczowymi zostaje linear.
-export function rideToSummit(dot, pts, width, height) {
-  const top = summitIndex(pts);
+export function rideToSummit(dot, pts, top, width, height) {
   if (!dot || top === 0 || typeof dot.animate !== "function") return undefined;
   const css = getComputedStyle(dot);
   const raw = css.getPropertyValue("--dur-draw").trim();

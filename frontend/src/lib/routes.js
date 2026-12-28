@@ -17,7 +17,6 @@ export const GRADE_BANDS = [
   { max: 10,       color: "#f08a3c", label: "6–10%" },
   { max: Infinity, color: "#fdc28a", label: "> 10%" },
 ];
-const GRADE_WINDOW_M = 100;   // jak maks. nachylenie w backendzie
 
 export const kindLabel = id => ROUTE_KINDS.find(k => k.id === id)?.label ?? id;
 
@@ -60,26 +59,6 @@ export function formatDuration(minutes) {
 export const formatMeters = value => value == null ? "—" : `${Math.round(value).toLocaleString("pl-PL")} m`;
 
 export const formatGrade = value => value == null ? "—" : `${decimal(Number(value), 1)}%`;
-
-export function gradeColor(grade) {
-  return GRADE_BANDS.find(b => grade < b.max).color;
-}
-
-// Nachylenie dla każdego punktu profilu [dystans_m, wysokość, lat, lon],
-// liczone na odcinku ~100 m wokół punktu, żeby nie skakało między próbkami.
-export function profileGrades(profile, windowM = GRADE_WINDOW_M) {
-  const out = new Array(profile.length).fill(0);
-  if (profile[0]?.[1] == null) return out;
-  let lo = 0, hi = 0;
-  for (let i = 0; i < profile.length; i++) {
-    const d = profile[i][0];
-    while (lo < i && d - profile[lo][0] > windowM / 2) lo++;
-    while (hi < profile.length - 1 && profile[hi][0] - d < windowM / 2) hi++;
-    const run = profile[hi][0] - profile[lo][0];
-    out[i] = run > 0 ? ((profile[hi][1] - profile[lo][1]) / run) * 100 : 0;
-  }
-  return out;
-}
 
 // Indeks punktu profilu najbliższego podanemu dystansowi (profil rośnie po dystansie)
 export function nearestIndex(profile, distance) {

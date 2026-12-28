@@ -1463,22 +1463,31 @@ a.btn { text-decoration: none; }
 }
 
 /* Profil wysokości */
-.elevation, .elevation-plot { position: relative; }
+.elevation-plot { position: relative; }
 .elevation-svg { display: block; touch-action: pan-y; cursor: crosshair; user-select: none; }
 .elevation-grid { stroke: var(--line); stroke-width: 1; }
 .elevation-tick { fill: var(--text-faint); font-size: 12px; font-family: var(--font-body); }
-.elevation-area { fill: rgba(25,195,178,0.14); }
-.elevation-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; }
-.elevation-line.on-bands { stroke: var(--text); stroke-width: 1.5; }
+/* Obwódka w kolorze karty oddziela podpis od wypełnienia i siatki */
+.elevation-tick.on-plot, .elevation-summit { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4; stroke-linejoin: round; pointer-events: none; }
+.elevation-summit { fill: var(--text); font-family: var(--font-number); font-size: 13px; font-weight: var(--fw-strong); }
+/* Wypełnienie zanikające w dół; .band = kolor progu nachylenia (GRADE_BANDS) */
+.elevation-fade { color: var(--brand-3); }
+.elevation-fade stop { stop-color: currentColor; stop-opacity: 0.45; }
+.elevation-fade stop:last-child { stop-opacity: 0; }
+.elevation-fade.band stop { stop-opacity: 1; }
+.elevation-fade.band stop:last-child { stop-opacity: 0.25; }
+.elevation-line { fill: none; stroke: var(--text); stroke-width: 1.75; stroke-linejoin: round; }
+.elevation-line.steep { stroke-width: 3; }
 .elevation-cursor line { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
 .elevation-cursor circle { fill: var(--highlight); stroke: var(--surface-1); stroke-width: 2; }
-.elevation-tooltip {
-  position: absolute; top: 4px; pointer-events: none;
-  display: flex; gap: 8px; align-items: baseline;
-  padding: 4px 10px; border-radius: var(--radius-sm);
-  background: var(--surface-3); color: var(--text-dim); font-size: 13px; white-space: nowrap;
-}
-.elevation-tooltip strong { color: var(--text); font-weight: 600; }
+/* Stały wiersz odczytu nad wykresem: jedna linia, więc wykres nie skacze przy dotknięciu */
+.elevation-readout { margin-bottom: 4px; font-size: 14px; line-height: 24px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.elevation-readout-row { display: flex; align-items: baseline; gap: 14px; height: 24px; white-space: nowrap; }
+.elevation-readout-row strong { font-family: var(--font-number); font-size: 18px; font-weight: var(--fw-strong); color: var(--text); }
+.elevation-readout-row svg { vertical-align: -2px; }
+.elevation-readout-name { display: inline-flex; align-items: center; gap: 6px; }
+.elevation-readout-name i { width: 8px; height: 8px; border-radius: 50%; }
+@media (max-width: 640px) { .elevation-plot { margin: 0 -16px; } }   /* = padding .card na telefonie */
 .elevation-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--text-dim); }
 .elevation-legend-title { color: var(--text-faint); }
 .elevation-legend-item { display: inline-flex; align-items: center; gap: 6px; }
@@ -1559,8 +1568,6 @@ a.btn { text-decoration: none; }
   .route-compare-table th, .route-compare-table td { padding: 8px 4px; }
 }
 
-.elevation-tooltip-value { display: inline-flex; align-items: center; gap: 5px; }
-.elevation-tooltip-value i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
 /* Trasy — głosy, wybór, komentarze */
 /* Wybrany wariant: gradientowa krawędź (tło w obszarze ramki) i nieruchoma poświata */
