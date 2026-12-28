@@ -48,9 +48,9 @@ export default function RouteCompare({ routes, aId, bId, onChange, onBack }) {
     { line: tb.line, color: COMPARE_COLORS[1], dashed: true },
   ] : []), [ready, ta, tb]);
   const series = useMemo(() => (ready ? [
-    { profile: ta.profile, color: COMPARE_COLORS[0], label: "A", legend: `A · ${a.name}` },
-    { profile: tb.profile, color: COMPARE_COLORS[1], label: "B", legend: `B · ${b.name}`, dashed: true },
-  ] : []), [ready, ta, tb, a.name, b.name]);
+    { profile: ta.profile, stats: a, color: COMPARE_COLORS[0], label: "A", legend: `A · ${a.name}` },
+    { profile: tb.profile, stats: b, color: COMPARE_COLORS[1], label: "B", legend: `B · ${b.name}`, dashed: true },
+  ] : []), [ready, ta, tb, a, b]);
   const highlights = active == null || !ready ? [] : pair.flatMap(({ track }, i) => {
     const last = track.profile[track.profile.length - 1][0];
     if (active > last + 1) return [];

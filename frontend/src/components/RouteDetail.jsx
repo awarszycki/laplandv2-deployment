@@ -195,7 +195,7 @@ export default function RouteDetail({
 
   const author = members.find(m => m.id === route.created_by_id)?.name;
   const hasElevation = route.ascent_m != null && track?.profile?.[0]?.[1] != null;
-  const series = useMemo(() => (track ? [{ profile: track.profile }] : []), [track]);
+  const series = useMemo(() => (track ? [{ profile: track.profile, stats: route }] : []), [track, route]);
   const tracks = useMemo(() => (track ? [{ line: track.line }] : []), [track]);
   const highlights = active != null && track
     ? [{ pos: track.profile[nearestIndex(track.profile, active)].slice(2, 4) }]

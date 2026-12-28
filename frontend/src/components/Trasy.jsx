@@ -8,6 +8,7 @@ import {
   ROUTE_KINDS, estimateMinutes, formatDistance, formatDuration, formatMeters, versionsLabel,
   isSelected, voteCount,
 } from "../lib/routes";
+import { elevationScale, smoothProfile } from "../lib/profile";
 import Reveal from "./Reveal";
 import { useDrawOnce } from "./useEnterOnce";
 import ProfileDot, { rideToSummit } from "./ProfileDot";
@@ -17,30 +18,33 @@ const NO_DAY = "none";   // filtr „bez dnia”
 
 const SPARK_W = 120, SPARK_H = 36;
 
-function sparkPoints(values) {
-  const lo = Math.min(...values), hi = Math.max(...values);
-  const span = Math.max(hi - lo, 20);
-  return values.map((v, i) => [
-    (i / (values.length - 1)) * SPARK_W,
-    SPARK_H - 2 - ((v - lo) / span) * (SPARK_H - 4),
-  ]);
+// Ta sama skala (min. 150 m) i to samo wygładzanie co w dużym profilu
+function sparkLine(route) {
+  const values = route.profile_preview;
+  if (!(values?.length > 1)) return null;
+  const { min, max } = elevationScale(Math.min(...values), Math.max(...values, route.max_ele_m));
+  const metersPerPx = route.distance_m / SPARK_W;
+  const pxPerMeter = (SPARK_H - 6) / (max - min);
+  const profile = values.map((v, i) => [(i / (values.length - 1)) * route.distance_m, v]);
+  const { points, top } = smoothProfile(profile, { metersPerPx, pxPerMeter, maxEle: route.max_ele_m, peakGapPx: 2 });
+  return { top, pts: points.map(([d, e]) => [d / metersPerPx, SPARK_H - 2 - (e - min) * pxPerMeter]) };
 }
 
 // Miniatura profilu wysokości na karcie (z ~60 wartości zapisanych w bazie)
-function Sparkline({ values, drawId }) {
+function Sparkline({ route, drawId }) {
   const [el, setEl] = useState(null);
   const dot = useRef(null);
-  const pts = values?.length > 1 ? sparkPoints(values) : null;
-  useDrawOnce(el, drawId, { onRun: () => rideToSummit(dot.current, pts, SPARK_W, SPARK_H) });
-  if (!pts) return <div className="route-spark route-spark-empty">brak wysokości</div>;
-  const line = "M" + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L");
+  const spark = useMemo(() => sparkLine(route), [route]);
+  useDrawOnce(el, drawId, { onRun: () => rideToSummit(dot.current, spark.pts, spark.top, SPARK_W, SPARK_H) });
+  if (!spark) return <div className="route-spark route-spark-empty">brak wysokości</div>;
+  const line = "M" + spark.pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L");
   return (
     <span ref={setEl} className="route-spark" aria-hidden="true">
       <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none">
         <path className="route-spark-area draw-fill" d={`${line}L${SPARK_W},${SPARK_H}L0,${SPARK_H}Z`} />
         <path className="route-spark-line draw-line" d={line} />
       </svg>
-      <ProfileDot ref={dot} pts={pts} width={SPARK_W} height={SPARK_H} />
+      <ProfileDot ref={dot} pts={spark.pts} top={spark.top} width={SPARK_W} height={SPARK_H} />
     </span>
   );
 }
@@ -82,7 +86,7 @@ function RouteCard({ route, root, versions, members, onOpen }) {
             <span className="route-card-stat"><LuArrowUp size={14} /> {formatMeters(route.ascent_m)}</span>
             <span className="route-card-stat"><LuClock size={14} /> {formatDuration(estimateMinutes(route))}</span>
           </div>
-          <Sparkline values={route.profile_preview} drawId={`spark:${route.id}`} />
+          <Sparkline route={route} drawId={`spark:${route.id}`} />
         </div>
         <div className="route-card-meta">
           <span>{author ? `proponuje ${author}` : ""}</span>
