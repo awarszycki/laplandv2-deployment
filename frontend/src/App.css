@@ -1401,7 +1401,8 @@ a.btn { text-decoration: none; }
 
 /* Mapa */
 .route-map-wrap { border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-1); border: 1px solid var(--card-line); }
-.route-map { position: relative; height: 420px; }
+/* isolation: z-index Leafleta (do 1000) zostaje w mapie i nie przykrywa nagłówka, dolnego paska ani dialogów */
+.route-map { position: relative; isolation: isolate; height: 420px; }
 .route-map-canvas { width: 100%; height: 100%; background: var(--surface-2); font-family: var(--font-body); }
 .route-map-placeholder {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
