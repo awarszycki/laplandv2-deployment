@@ -1,0 +1,14 @@
+/* Pasek porównania — tylko na stronie prototypu */
+.proto-bar {
+  position: fixed; z-index: 500; top: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px;
+  background: rgba(7,11,20,.8); border: 1px solid rgba(255,255,255,.2); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.proto-bar a { color: var(--text); text-decoration: none; padding: 8px 12px; border-radius: 999px; }
+.proto-bar a[aria-current] { background: #fff; color: #070b14; }
+.proto-bar span { min-width: 74px; padding: 0 10px; font-variant-numeric: tabular-nums; }
+.proto-bar span:empty { display: none; }
+@media (max-width: 768px) {
+  .proto-bar { top: 70px; left: 18px; transform: none; }
+  body:not(.scene-open) .proto-bar { top: auto; bottom: 74px; }
+}

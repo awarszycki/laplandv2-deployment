@@ -4,7 +4,7 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
 
 ## Stack
 
-- **Frontend:** React 18 + Vite 5 (JS/JSX, bez TypeScriptu), ikony `react-icons`, mapy `leaflet` + `react-leaflet` 4 (v5 wymaga Reacta 19). Brak routera — `App.jsx` przełącza między `ProjectSelector` a `Dashboard`.
+- **Frontend:** React 18 + Vite 5 (JS/JSX, bez TypeScriptu), ikony `react-icons`, scena 3D `three` (prototyp, tylko dev), mapy `leaflet` + `react-leaflet` 4 (v5 wymaga Reacta 19). Brak routera — `App.jsx` przełącza między `ProjectSelector` a `Dashboard`.
 - **Serwer statyczny / reverse proxy:** Caddy 2 (w obrazie frontendu) — serwuje `dist`, proxy `/api/*` i `/health` do backendu, Basic Auth na całą aplikację.
 - **Backend:** Python 3.12, FastAPI + uvicorn, `aiomysql` (surowy SQL, bez ORM), Pydantic 2, `python-multipart` (upload plików), `defusedxml` (bezpieczne parsowanie GPX). Endpointy w `backend/main.py`, czysta logika GPX w `backend/gpx.py`.
 - **Baza:** MariaDB 11 (wolumen `mariadb_data`).
@@ -37,11 +37,13 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
     ├── .env.local            # tylko lokalnie, w .gitignore: VITE_MAPY_API_KEY=… (opcjonalnie)
     ├── vite.config.js
     ├── index.html
+    ├── dev/                  # strony tylko dla `npm run dev` (prototyp sceny), poza buildem
     ├── scripts/generate-icons.mjs  # `npm run icons`: ikony w public/ z SVG i tokenów App.css
     ├── public/               # favicon.svg/.ico, apple-touch-icon, icon-*.png (generowane), manifest.webmanifest (ręcznie)
     └── src/
         ├── main.jsx, App.jsx, App.css
         ├── api.js            # klient API — obecnie NIEUŻYWANY (komponenty wołają fetch("/api/...") bezpośrednio)
+        ├── scene/            # scena otwierająca wyprawę (prototyp): ridge, themes, useSceneLoop, TripScene, sceneCanvas, sceneWebgl
         ├── lib/
         │   ├── format.js         # formatAmount: liczby po polsku („4 190,89”) — bez Reacta
         │   ├── finance.js        # czysta logika rozliczeń (salda, kto komu ile, szczegóły kosztów osoby) — bez Reacta
@@ -139,7 +141,9 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 
 ### Ruch (tokeny w `App.css`, `useEnterOnce.js`, `Reveal.jsx`, `lib/motion.js`)
 
-- **Zasada:** ruch ma informować albo pomagać w orientacji; animujemy tylko `transform` i `opacity` (wyjątek: `clip-path` przy rysowaniu profilu), bez przejmowania przewijania, bez pętli. Bez bibliotek animacji.
+- **Zasada:** aplikacja jest do zabawy, więc sceny (otwarcie wyprawy, przelot, świętowanie) mają robić efekt WOW — między subtelnie a odważnie wybieramy odważnie. Dozwolone: nowe biblioteki (ładowane leniwie, poza głównym plikiem JS), sceny sterowane przewijaniem, zapętlone poświaty, szkło, paralaksa. Bez limitu kB na PR, ale rozmiar gzip i płynność podajemy w opisie.
+- **Formularze, tabele i listy: ruch oszczędny.** Tylko `transform` i `opacity` (wyjątek: `clip-path` przy rysowaniu profilu), bez pętli.
+- **Bezpieczniki każdej sceny:** zwykłe przewijanie strony (nie przejmujemy kółka ani dotyku), widoczne „Pomiń”, pełna wersja raz na sesję, brak samoczynnego odtwarzania; pętla stoi poza ekranem i w ukrytej karcie; `devicePixelRatio` ≤ 2, na telefonie mniej cząstek i automatyczne obniżanie jakości; przy `prefers-reduced-motion` albo braku WebGL statyczna klatka. Bez kafelków mapy, cudzych zdjęć i grafik. Sprawdzać w Firefoksie i w Chromium.
 - **Tokeny w `:root`:** `--dur-fast` 150 ms, `--dur-base` 250 ms, `--dur-enter` 600 ms, `--dur-draw` 900 ms, `--ease-out-soft` `cubic-bezier(.2,.7,.2,1)`, `--ease-in-out`, `--enter-shift` 14 px, `--stagger` 60 ms. Nowe animacje biorą czasy i krzywe z tokenów.
 - **`<Reveal id="…" order={n} className="card">`** zastępuje `<div className="card">` głównych kart zakładek: karta wjeżdża raz (opacity + przesunięcie z dołu), gdy pojawi się na ekranie; `order` daje opóźnienie `n × --stagger`. Pamięć „już widziane” jest w module (`lib/motion.js`), w zakresie wyprawy (`RevealScopeProvider` w `Dashboard`) — wejście nie powtarza się przy zmianie zakładki ani po odświeżeniu danych (po przeładowaniu strony tak).
 - **Treść nie zależy od animacji:** stan bazowy w CSS = stan końcowy. JS dodaje `.reveal-wait` (tylko `opacity: 0`) przed malowaniem wyłącznie, gdy jest IntersectionObserver, nie ma `prefers-reduced-motion` i karta nie była widziana. Obserwator: `threshold: 0`, `rootMargin: 0px 0px -48px 0px` — karta odsłania się, gdy tylko jej górna krawędź wejdzie na ekran (także karta wyższa niż ekran); 48 px to mniej niż dolny odstęp `.app-main` (50–84 px), więc ostatnia karta na stronie też się odsłoni. Jeśli obserwator nie wywoła callbacku w 1,2 s (żadnego, także `isIntersecting = false`), karta pokazuje się bez animacji. `markSeen` przy odsłonięciu, nie przy montowaniu (StrictMode). Po `animationend` klasy znikają — na karcie nie zostaje `transform` (psułby `position: fixed` dialogów).
@@ -148,6 +152,14 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **Pasek pakowania:** wypełnienie ma 100% szerokości i `translateX(pct − 100%)` w torze z `overflow: hidden` — nie animować `width`.
 - **Nie owijać w `Reveal`:** formularzy (np. „Dodaj załącznik”), mapy Leaflet, elementów `sticky` (`.cat-bar-wrap`), wierszy list, dialogów.
 - **`prefers-reduced-motion`:** globalna reguła w `App.css` wyłącza animacje i przejścia; każda animacja w JS (rAF) sama sprawdza `prefersReducedMotion()`.
+
+### Scena otwierająca wyprawę (`frontend/src/scene/`) — prototyp
+
+- Strona tylko w `npm run dev`: `/dev/scena.html?wariant=a|b` (opcjonalnie `&projekt=ID`, `&trasa=ID`, `&trasa=brak`). `vite build` bierze tylko `index.html`, więc scena i `three` nie wchodzą do builda, dopóki nie podepnie ich aplikacja.
+- `ridge.js` — grań i liczniki z `/api/routes/{id}/track` (na mecie dokładnie statystyki z API), wybór trasy (`pickSceneRoute`: wybrana z największym podejściem → propozycja z największym → grań zastępcza bez liczników), oś czasu (`timeline`). `useSceneLoop.js` — jedna pętla rAF, przewijanie, „Odtwórz” (12 s; dotyk, kółko lub klawisz oddaje sterowanie), pauza, jakość. `TripScene.jsx` — powłoka.
+- Rysowanie: `sceneCanvas.js` (A, Canvas 2D, także scena statyczna) i `sceneWebgl.js` (B, `three`, ładowany leniwie). Wspólny interfejs: `create(canvas, { ridge, theme, quality, width, height })` → `{ frame, resize, setQuality, dispose }`.
+- `themes.js` — motyw (niebo, zorza, kolory gór, rodzaj cząstek). Na razie `winterNight`.
+- Wysokość sceny w `lvh`, a na ekranach dotykowych zmiana samej wysokości okna jest ignorowana — chowanie paska adresu nie przeskalowuje sceny.
 
 ### Logo i ikony
 
