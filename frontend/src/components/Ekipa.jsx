@@ -6,6 +6,7 @@ import { getAvatarColor, initials } from "../lib/colors";
 import { formatAmount } from "../lib/format";
 import { attachmentsForMember } from "../lib/attachments";
 import AttachmentList from "./AttachmentList";
+import Reveal from "./Reveal";
 
 function getGearStats(gearForMember) {
   let total = 0, packed = 0;
@@ -54,7 +55,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
       {header}
 
       {/* Podsumowanie */}
-      <div className="card">
+      <Reveal id="ekipa-podsumowanie" order={1} className="card">
         {/* Zmieniono emoji 📊 na ikonę LuLayoutDashboard */}
         <div className="card-title">
           <span><LuLayoutDashboard size={16} /></span> Podsumowanie wyprawy
@@ -73,10 +74,10 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
             <div className="stat-value total">{formatAmount(totalSpent)}<span className="stat-unit">zł</span></div>
           </div>
         </div>
-      </div>
+      </Reveal>
 
       {/* Lista uczestników */}
-      <div className="card">
+      <Reveal id="ekipa-lista" order={2} className="card">
         {/* Zmieniono emoji ⚔️ na ikonę LuSwords */}
         <div className="card-title">
           <span><LuSwords size={16} /></span> Ekipa ({members.length} os.)
@@ -171,7 +172,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
             <button className="btn btn-primary" onClick={addMember}>+ Dodaj</button>
           </div>
         </div>
-      </div>
+      </Reveal>
     </div>
   );
 }

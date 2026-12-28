@@ -3,6 +3,7 @@ import { KindBadge, dayLabel } from "./RouteBadges";
 import {
   selectedRoutes, voteCount, estimateMinutes, formatDistance, formatDuration, formatMeters,
 } from "../lib/routes";
+import Reveal from "./Reveal";
 
 // Na górze zakładki Ekipa: warianty wybrane przez ekipę (po jednym na dzień/etap)
 export default function SelectedRoutesCard({ routes, onOpen }) {
@@ -10,7 +11,7 @@ export default function SelectedRoutesCard({ routes, onOpen }) {
   if (chosen.length === 0) return null;
 
   return (
-    <div className="card">
+    <Reveal id="ekipa-wybrane-trasy" className="card">
       <div className="card-title">
         <span><LuRoute size={16} /></span> {chosen.length === 1 ? "Wybrana trasa" : "Wybrane trasy"}
       </div>
@@ -34,6 +35,6 @@ export default function SelectedRoutesCard({ routes, onOpen }) {
           </li>
         ))}
       </ul>
-    </div>
+    </Reveal>
   );
 }

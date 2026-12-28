@@ -8,6 +8,7 @@ import {
   LuHandshake, LuPackageOpen,
   LuPencil, LuCheck, LuX,
 } from "react-icons/lu";
+import Reveal from "./Reveal";
 
 
 export const CATEGORIES = [
@@ -155,7 +156,7 @@ export default function Ekwipunek({
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
 
       {/* ── Profil uczestnika + waga całkowita ── */}
-      <div className="card">
+      <Reveal id="ekwipunek-uczestnik" className="card">
         <div className="section-label">Lista uczestnika</div>
 
         {/* Zakładki uczestników */}
@@ -208,7 +209,7 @@ export default function Ekwipunek({
         </div>
 
         <ProgressBar done={packedAll} total={totalAll} />
-      </div>
+      </Reveal>
 
       {/* ── Pasek kategorii ── */}
       <div className="cat-bar-wrap">
@@ -231,7 +232,7 @@ export default function Ekwipunek({
       </div>
 
       {/* ── Panel aktywnej kategorii ── */}
-      <div className="card">
+      <Reveal id="ekwipunek-kategoria" order={1} className="card">
         <div className={`cat-panel-head cat-${activeCat}`}>
           <span className="cat-panel-icon">{currentCat.icon}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -349,10 +350,10 @@ export default function Ekwipunek({
             </div>
           )}
         </div>
-      </div>
+      </Reveal>
 
       {/* ── Ekwipunek wspólny ── */}
-      <div className="card">
+      <Reveal id="ekwipunek-wspolny" order={2} className="card">
         <div className="card-title">
           <span style={{ display: "inline-flex", alignItems: "center", marginRight: "6px" }}><LuHandshake /></span>
           Wspólna lista
@@ -445,7 +446,7 @@ export default function Ekwipunek({
           />
           <button className="btn btn-primary btn-sm" onClick={addSharedItem}>Dodaj</button>
         </div>
-      </div>
+      </Reveal>
 
       {/* Dialog potwierdzenia usunięcia */}
       <ConfirmDialog
