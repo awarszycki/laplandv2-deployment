@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LuFileText, LuEye, LuDownload, LuTrash2 } from "react-icons/lu";
 import ConfirmDialog from "./ConfirmDialog";
+import { FreshSweep } from "./LightSweep";
 import {
   categoryLabel, canPreview, isImage, fileUrl, formatSize, formatDate,
 } from "../lib/attachments";
@@ -29,6 +30,7 @@ export default function AttachmentList({ attachments, members, onDelete, showOwn
           const uploader = getName(a.uploaded_by_id);
           return (
             <li key={a.id} className="attachment-item">
+              <FreshSweep id={`attachment:${a.id}`} />
               <a className="attachment-thumb" href={fileUrl(a, !canPreview(a))} target="_blank" rel="noreferrer"
                 title={canPreview(a) ? "Podgląd" : "Pobierz"}>
                 {isImage(a)

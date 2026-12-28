@@ -6,6 +6,7 @@ import Ekwipunek  from "./Ekwipunek";
 import Pliki      from "./Pliki";
 import SelectedRoutesCard from "./SelectedRoutesCard";
 import { RevealScopeProvider } from "./Reveal";
+import { markFresh } from "../lib/motion";
 
 // Mapa (Leaflet) ładowana dopiero po wejściu w zakładkę
 const Trasy = lazy(() => import("./Trasy"));
@@ -158,6 +159,7 @@ export default function Dashboard({ project, onBack }) {
       }),
     });
     const e = await res.json();
+    if (res.ok) markFresh(`expense:${e.id}`);
     setExpenses(prev => normalizeExpenses([...prev, e]));
   }, [project.id, normalizeExpenses]);
 
@@ -271,6 +273,7 @@ export default function Dashboard({ project, onBack }) {
       throw new Error(typeof body?.detail === "string" ? body.detail : "Nie udało się dodać załącznika");
     }
     const item = await res.json();
+    markFresh(`attachment:${item.id}`);
     setAttachments(prev => [item, ...prev]);
   }, []);
 
@@ -294,6 +297,7 @@ export default function Dashboard({ project, onBack }) {
       throw new Error(typeof body?.detail === "string" ? body.detail : "Nie udało się dodać trasy");
     }
     const route = await res.json();
+    markFresh(`route:${route.id}`);
     setRoutes(prev => [route, ...prev]);
   }, []);
 

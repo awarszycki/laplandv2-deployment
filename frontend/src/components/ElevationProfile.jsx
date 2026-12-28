@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   GRADE_BANDS, gradeColor, profileGrades, nearestIndex, formatDistance, formatMeters, formatGrade,
 } from "../lib/routes";
 import { useDrawOnce } from "./useEnterOnce";
+import ProfileDot, { rideToSummit } from "./ProfileDot";
 
 const HEIGHT = 180;
 const BAND_WINDOW_M = 500;   // pasma kolorów: nachylenie uśrednione na dłuższym odcinku
@@ -37,9 +38,6 @@ export default function ElevationProfile({ series, kind, activeDistance, onActiv
     ro.observe(wrap);
     return () => ro.disconnect();
   }, [wrap]);
-
-  // Start, gdy widać już sporą część wykresu — na telefonie profil jest pod mapą
-  useDrawOnce(wrap, drawId, 0.4);
 
   const geo = useMemo(() => {
     const total = Math.max(...series.map(s => s.profile[s.profile.length - 1][0])) || 1;
@@ -96,6 +94,11 @@ export default function ElevationProfile({ series, kind, activeDistance, onActiv
     return { total, lo, hi, x, y, yTicks, xTicks, paths, bands, base, innerW };
   }, [series, single, kind, width]);
 
+  // Start, gdy widać już sporą część wykresu — na telefonie profil jest pod mapą.
+  // Kropka tylko przy jednej trasie: w porównaniu pomarańczowy oznacza trasę B.
+  const dot = useRef(null);
+  useDrawOnce(wrap, drawId, { minRatio: 0.4, onRun: () => rideToSummit(dot.current, geo.paths[0].pts, width, HEIGHT) });
+
   const grades = useMemo(
     () => (single && kind === "bike" ? profileGrades(series[0].profile) : null),
     [series, single, kind],
@@ -119,55 +122,58 @@ export default function ElevationProfile({ series, kind, activeDistance, onActiv
 
   return (
     <div className="elevation" ref={setWrap}>
-      <svg
-        className="elevation-svg"
-        viewBox={`0 0 ${width} ${HEIGHT}`}
-        width="100%" height={HEIGHT}
-        role="img"
-        aria-label={`Profil wysokości: ${formatDistance(geo.total)}, od ${formatMeters(geo.lo)} do ${formatMeters(geo.hi)}`}
-        onPointerDown={pick}
-        onPointerMove={e => { if (e.pointerType === "mouse" || e.buttons) pick(e); }}
-        onPointerLeave={e => { if (e.pointerType === "mouse") onActive(null); }}
-      >
-        {geo.yTicks.map(t => (
-          <g key={t}>
-            <line className="elevation-grid" x1={PAD.left} x2={width - PAD.right} y1={geo.y(t)} y2={geo.y(t)} />
-            <text className="elevation-tick" x={PAD.left - 8} y={geo.y(t)} textAnchor="end" dominantBaseline="middle">
-              {Math.round(t).toLocaleString("pl-PL")}
-            </text>
-          </g>
-        ))}
-        {geo.xTicks.map(t => (
-          <text key={t} className="elevation-tick" x={geo.x(t)} y={HEIGHT - 6}
-            textAnchor={t === 0 ? "start" : "middle"}>
-            {(t / 1000).toLocaleString("pl-PL")}{t === 0 ? " km" : ""}
-          </text>
-        ))}
-
-        {/* Grupa wypełnienia także w porównaniu (pusta): koniec jej animacji kończy rysowanie */}
-        <g className="draw-fill">
-          {geo.bands
-            ? geo.bands.map((b, i) => <path key={i} d={b.d} fill={b.color} stroke={b.color} strokeWidth={0.75} />)
-            : single && <path className="elevation-area" d={geo.paths[0].area} />}
-        </g>
-        <g className="draw-line">
-          {geo.paths.map((p, i) => (
-            <path key={i} className={`elevation-line ${geo.bands ? "on-bands" : ""}`} d={p.line}
-              style={series[i].color ? { stroke: series[i].color } : undefined}
-              strokeDasharray={series[i].dashed ? "7 5" : undefined} />
+      <div className="elevation-plot">
+        <svg
+          className="elevation-svg"
+          viewBox={`0 0 ${width} ${HEIGHT}`}
+          width="100%" height={HEIGHT}
+          role="img"
+          aria-label={`Profil wysokości: ${formatDistance(geo.total)}, od ${formatMeters(geo.lo)} do ${formatMeters(geo.hi)}`}
+          onPointerDown={pick}
+          onPointerMove={e => { if (e.pointerType === "mouse" || e.buttons) pick(e); }}
+          onPointerLeave={e => { if (e.pointerType === "mouse") onActive(null); }}
+        >
+          {geo.yTicks.map(t => (
+            <g key={t}>
+              <line className="elevation-grid" x1={PAD.left} x2={width - PAD.right} y1={geo.y(t)} y2={geo.y(t)} />
+              <text className="elevation-tick" x={PAD.left - 8} y={geo.y(t)} textAnchor="end" dominantBaseline="middle">
+                {Math.round(t).toLocaleString("pl-PL")}
+              </text>
+            </g>
           ))}
-        </g>
+          {geo.xTicks.map(t => (
+            <text key={t} className="elevation-tick" x={geo.x(t)} y={HEIGHT - 6}
+              textAnchor={t === 0 ? "start" : "middle"}>
+              {(t / 1000).toLocaleString("pl-PL")}{t === 0 ? " km" : ""}
+            </text>
+          ))}
 
-        {activeDistance != null && (
-          <g className="elevation-cursor">
-            <line x1={ax} x2={ax} y1={PAD.top} y2={geo.base} />
-            {active.map((a, i) => a && (
-              <circle key={i} cx={geo.x(a.point[0])} cy={geo.y(a.point[1])} r={5}
-                style={series[i].color ? { fill: series[i].color } : undefined} />
+          {/* Grupa wypełnienia także w porównaniu (pusta): koniec jej animacji kończy rysowanie */}
+          <g className="draw-fill">
+            {geo.bands
+              ? geo.bands.map((b, i) => <path key={i} d={b.d} fill={b.color} stroke={b.color} strokeWidth={0.75} />)
+              : single && <path className="elevation-area" d={geo.paths[0].area} />}
+          </g>
+          <g className="draw-line">
+            {geo.paths.map((p, i) => (
+              <path key={i} className={`elevation-line ${geo.bands ? "on-bands" : ""}`} d={p.line}
+                style={series[i].color ? { stroke: series[i].color } : undefined}
+                strokeDasharray={series[i].dashed ? "7 5" : undefined} />
             ))}
           </g>
-        )}
-      </svg>
+
+          {activeDistance != null && (
+            <g className="elevation-cursor">
+              <line x1={ax} x2={ax} y1={PAD.top} y2={geo.base} />
+              {active.map((a, i) => a && (
+                <circle key={i} cx={geo.x(a.point[0])} cy={geo.y(a.point[1])} r={5}
+                  style={series[i].color ? { fill: series[i].color } : undefined} />
+              ))}
+            </g>
+          )}
+        </svg>
+        {single && <ProfileDot ref={dot} pts={geo.paths[0].pts} width={width} height={HEIGHT} />}
+      </div>
 
       {activeDistance != null && (
         <div className="elevation-tooltip"

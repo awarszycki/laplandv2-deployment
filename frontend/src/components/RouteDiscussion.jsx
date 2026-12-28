@@ -38,6 +38,7 @@ export function MemberPicker({ id, members, value, onChange }) {
 export function RouteDecision({ route, members, memberId, onVote, onSelect }) {
   const [busy, setBusy]   = useState(false);
   const [error, setError] = useState("");
+  const [cheers, setCheers] = useState(0);   // potwierdzone głosy; zmiana odtwarza pierścień i podskok licznika
   const voted = memberId !== "" && route.vote_member_ids.includes(Number(memberId));
   const voters = route.vote_member_ids.map(id => members.find(m => m.id === id)).filter(Boolean);
   const selected = isSelected(route);
@@ -55,8 +56,13 @@ export function RouteDecision({ route, members, memberId, onVote, onSelect }) {
         <button type="button" className={`btn btn-sm route-vote ${voted ? "voted" : ""}`}
           disabled={!memberId || busy} aria-pressed={voted}
           title={memberId ? undefined : "Najpierw wybierz siebie z listy"}
-          onClick={() => run(() => onVote(Number(memberId), !voted))}>
-          <LuThumbsUp size={16} /> {voted ? "Głosujesz" : "+1"} <span className="route-vote-count">{voteCount(route)}</span>
+          onClick={() => run(async () => {
+            await onVote(Number(memberId), !voted);
+            if (!voted) setCheers(n => n + 1);
+          })}>
+          {cheers > 0 && <span key={`ring${cheers}`} className="vote-ring" aria-hidden="true" />}
+          <LuThumbsUp size={16} /> {voted ? "Głosujesz" : "+1"}
+          <span key={`count${cheers}`} className={`route-vote-count${cheers > 0 ? " bump" : ""}`}>{voteCount(route)}</span>
         </button>
         <div className="route-voters" aria-label="Głosy">
           {voters.map(m => (

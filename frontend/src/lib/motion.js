@@ -23,3 +23,23 @@ export function hasSeen(key) {
 export function markSeen(key) {
   seen.add(key);
 }
+
+// Nowo dodane pozycje: klucz → czas dodania. Oznaczają je tylko handlery dodawania w Dashboard,
+// po odpowiedzi API. Światło, którego nikt nie zobaczył przez FRESH_MS, przepada.
+const FRESH_MS = 30_000;
+const fresh = new Map();
+
+export function markFresh(key) {
+  fresh.set(key, Date.now());
+}
+
+export function isFresh(key) {
+  return fresh.has(key) && Date.now() - fresh.get(key) < FRESH_MS;
+}
+
+// Zużywa znacznik; prawda tylko, gdy był jeszcze ważny
+export function takeFresh(key) {
+  const valid = isFresh(key);
+  fresh.delete(key);
+  return valid;
+}

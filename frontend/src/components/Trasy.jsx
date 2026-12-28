@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { LuRoute, LuPlus, LuArrowUp, LuClock, LuGitBranch, LuThumbsUp, LuMessageSquare, LuCircleCheck } from "react-icons/lu";
 import RouteDetail from "./RouteDetail";
 import RouteCompare from "./RouteCompare";
@@ -10,27 +10,38 @@ import {
 } from "../lib/routes";
 import Reveal from "./Reveal";
 import { useDrawOnce } from "./useEnterOnce";
+import ProfileDot, { rideToSummit } from "./ProfileDot";
+import { FreshSweep } from "./LightSweep";
 
 const NO_DAY = "none";   // filtr „bez dnia”
 
-// Miniatura profilu wysokości na karcie (z ~60 wartości zapisanych w bazie)
-function Sparkline({ values, drawId }) {
-  const [svg, setSvg] = useState(null);
-  useDrawOnce(svg, drawId);
-  if (!values || values.length < 2) return <div className="route-spark route-spark-empty">brak wysokości</div>;
-  const w = 120, h = 36;
+const SPARK_W = 120, SPARK_H = 36;
+
+function sparkPoints(values) {
   const lo = Math.min(...values), hi = Math.max(...values);
   const span = Math.max(hi - lo, 20);
-  const pts = values.map((v, i) => [
-    (i / (values.length - 1)) * w,
-    h - 2 - ((v - lo) / span) * (h - 4),
+  return values.map((v, i) => [
+    (i / (values.length - 1)) * SPARK_W,
+    SPARK_H - 2 - ((v - lo) / span) * (SPARK_H - 4),
   ]);
+}
+
+// Miniatura profilu wysokości na karcie (z ~60 wartości zapisanych w bazie)
+function Sparkline({ values, drawId }) {
+  const [el, setEl] = useState(null);
+  const dot = useRef(null);
+  const pts = values?.length > 1 ? sparkPoints(values) : null;
+  useDrawOnce(el, drawId, { onRun: () => rideToSummit(dot.current, pts, SPARK_W, SPARK_H) });
+  if (!pts) return <div className="route-spark route-spark-empty">brak wysokości</div>;
   const line = "M" + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L");
   return (
-    <svg ref={setSvg} className="route-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-      <path className="route-spark-area draw-fill" d={`${line}L${w},${h}L0,${h}Z`} />
-      <path className="route-spark-line draw-line" d={line} />
-    </svg>
+    <span ref={setEl} className="route-spark" aria-hidden="true">
+      <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none">
+        <path className="route-spark-area draw-fill" d={`${line}L${SPARK_W},${SPARK_H}L0,${SPARK_H}Z`} />
+        <path className="route-spark-line draw-line" d={line} />
+      </svg>
+      <ProfileDot ref={dot} pts={pts} width={SPARK_W} height={SPARK_H} />
+    </span>
   );
 }
 
@@ -49,6 +60,7 @@ function RouteCard({ route, root, versions, members, onOpen }) {
   return (
     <li>
       <button type="button" className={`route-card ${selected ? "selected" : ""}`} onClick={() => onOpen(route.id)}>
+        <FreshSweep id={`route:${root.id}`} />
         {selected && (
           <span className="route-card-selected">
             <LuCircleCheck size={14} /> Wybrana{route.id !== root.id ? " wersja" : ""}
