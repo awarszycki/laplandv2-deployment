@@ -6,6 +6,7 @@ import { calculateBalances, calculateTransfers } from "../lib/finance";
 import { formatAmount } from "../lib/format";
 import { getAvatarColor, initials } from "../lib/colors";
 import Reveal from "./Reveal";
+import { FreshSweep } from "./LightSweep";
 
 const EUR_TO_PLN = 4.35;
 
@@ -270,6 +271,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
           )}
           {expenses.map(e => (
             <li key={e.id} className="expense-item">
+              <FreshSweep id={`expense:${e.id}`} />
               <div className="avatar" style={{ background: getAvatarColor(e.payerId), marginTop: "2px" }}>
                 {initials(getName(e.payerId))}
               </div>

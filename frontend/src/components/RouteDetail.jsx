@@ -7,6 +7,7 @@ import RouteMap from "./RouteMap";
 import ElevationProfile from "./ElevationProfile";
 import ConfirmDialog from "./ConfirmDialog";
 import useTrack from "./useTrack";
+import LightSweep, { FreshSweep } from "./LightSweep";
 import { useCurrentMember, MemberPicker, RouteDecision, RouteComments } from "./RouteDiscussion";
 import { KindBadge, KIND_ICON, dayLabel } from "./RouteBadges";
 import { formatSize, formatDate } from "../lib/attachments";
@@ -141,6 +142,7 @@ function Versions({ group, current, members, onOpen, onCompare, onPropose }) {
           const isRoot = r.id === root.id;
           return (
             <li key={r.id} className={`route-version ${r.id === current.id ? "current" : ""}`}>
+              {!isRoot && <FreshSweep id={`route:${r.id}`} />}
               <div className="route-version-info">
                 <div className="route-version-title">
                   {isSelected(r) && <span className="badge badge-strong"><LuCircleCheck size={12} /> Wybrana</span>}
@@ -183,6 +185,7 @@ export default function RouteDetail({
   const [active, setActive]     = useState(null);   // dystans w metrach
   const [editing, setEditing]   = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [justSelected, setJustSelected]   = useState(null);   // id trasy wybranej przed chwilą (światło)
   const [memberId, setMemberId] = useCurrentMember(projectId, members);
 
   const group = useMemo(() => routeGroup(routes, route), [routes, route]);
@@ -200,6 +203,12 @@ export default function RouteDetail({
   const timeSub = route.kind === "bike"
     ? `przy ${bikeSpeed(route).toLocaleString("pl-PL")} km/h`
     : "pieszo, bez postojów";
+
+  // Światło dopiero po potwierdzeniu z API; cofnięcie wyboru bez efektu
+  async function select(selected) {
+    await onSelect(selected);
+    if (selected) setJustSelected(route.id);
+  }
 
   return (
     <div className="route-detail">
@@ -246,10 +255,11 @@ export default function RouteDetail({
         {route.kind === "bike" && <Stat label="Maks. nachylenie" value={formatGrade(route.max_grade_pct)} sub="na odcinku 100 m" />}
       </div>
 
-      <div className="card">
+      <div className={`card${isSelected(route) ? " chosen" : ""}`}>
+        {justSelected === route.id && <LightSweep onEnd={() => setJustSelected(null)} />}
         <div className="card-title"><span><LuUsers size={16} /></span> Decyzja ekipy</div>
         <MemberPicker id="route-me" members={members} value={memberId} onChange={setMemberId} />
-        <RouteDecision route={route} members={members} memberId={memberId} onVote={onVote} onSelect={onSelect} />
+        <RouteDecision key={route.id} route={route} members={members} memberId={memberId} onVote={onVote} onSelect={select} />
       </div>
 
       <div className="card">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import { getAvatarColor } from "../lib/colors";
 import { formatAmount } from "../lib/format";
@@ -41,13 +41,26 @@ function gToKg(g) {
   return formatAmount(g / 1000);
 }
 
+// Dobicie do 100% raz rozbłyska na zielono. Przy przełączaniu list nadaj `key`,
+// inaczej przejście na spakowaną listę wyglądałoby jak spakowanie ostatniej rzeczy.
 function ProgressBar({ done, total }) {
+  const complete = total > 0 && done === total;
+  const before = useRef(complete);
+  const [flash, setFlash] = useState(0);
+  useEffect(() => {
+    if (complete && !before.current) setFlash(n => n + 1);
+    before.current = complete;
+  }, [complete]);
+
   if (!(total > 0)) return null;   // pusta lista: bez paska (i bez dzielenia przez zero)
   const pct = Math.min(100, Math.max(0, Math.round((done / total) * 100)));
   return (
     <div className="progress-wrap">
-      <div className="progress-track">
-        <div className={`progress-fill${pct === 100 ? " done" : ""}`} style={{ transform: `translateX(${pct - 100}%)` }} />
+      <div className="progress-bar">
+        <div className="progress-track">
+          <div className={`progress-fill${pct === 100 ? " done" : ""}`} style={{ transform: `translateX(${pct - 100}%)` }} />
+        </div>
+        {flash > 0 && <span key={flash} className="progress-flash" aria-hidden="true" />}
       </div>
       <span className="progress-label">{done}/{total}</span>
     </div>
@@ -208,7 +221,7 @@ export default function Ekwipunek({
           </div>
         </div>
 
-        <ProgressBar done={packedAll} total={totalAll} />
+        <ProgressBar key={activeProfile} done={packedAll} total={totalAll} />
       </Reveal>
 
       {/* ── Pasek kategorii ── */}
@@ -237,7 +250,7 @@ export default function Ekwipunek({
           <span className="cat-panel-icon">{currentCat.icon}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="cat-panel-title">{currentCat.label}</div>
-            {catItems.length > 0 && <ProgressBar done={catItems.filter(i => i.packed).length} total={catItems.length} />}
+            {catItems.length > 0 && <ProgressBar key={`${activeProfile}:${activeCat}`} done={catItems.filter(i => i.packed).length} total={catItems.length} />}
           </div>
           {catItems.length > 0 && (
             <span className={`badge ${catItems.every(i => i.packed) ? "badge-success" : "badge-outline"}`}>
