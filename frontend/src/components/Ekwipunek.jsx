@@ -42,12 +42,12 @@ function gToKg(g) {
 }
 
 function ProgressBar({ done, total }) {
-  if (total === 0) return null;
-  const pct = Math.round((done / total) * 100);
+  if (!(total > 0)) return null;   // pusta lista: bez paska (i bez dzielenia przez zero)
+  const pct = Math.min(100, Math.max(0, Math.round((done / total) * 100)));
   return (
     <div className="progress-wrap">
       <div className="progress-track">
-        <div className={`progress-fill${pct === 100 ? " done" : ""}`} style={{ width: `${pct}%` }} />
+        <div className={`progress-fill${pct === 100 ? " done" : ""}`} style={{ transform: `translateX(${pct - 100}%)` }} />
       </div>
       <span className="progress-label">{done}/{total}</span>
     </div>

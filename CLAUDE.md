@@ -53,7 +53,8 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         │   └── colors.js         # wybór koloru avatara (tokeny --c-1…--c-8 w App.css)
         └── components/
             ├── Logo.jsx          # logo (inline SVG): znak + słowo w nagłówku, z hasłem na ekranie wyboru
-            ├── Reveal.jsx        # jednorazowe wejście karty (IntersectionObserver); RevealScopeProvider w Dashboard
+            ├── Reveal.jsx        # jednorazowe wejście karty; RevealScopeProvider w Dashboard
+            ├── useEnterOnce.js   # hook: jednorazowa animacja po wjeździe w ekran (Reveal) + useDrawOnce (rysowanie profilu)
             ├── ProjectSelector.jsx, DeleteProjectDialog.jsx, ConfirmDialog.jsx
             ├── Dashboard.jsx     # ładuje dane projektu, trzyma handlery CRUD; zakładki Ekipa / Finanse / Ekwipunek / Pliki / Trasy
             ├── Ekipa.jsx         # uczestnicy (+ rozwijana lista plików uczestnika); na górze SelectedRoutesCard
@@ -136,12 +137,15 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **Tytuł wyprawy** (`.trip-title` w `Dashboard.jsx`): duży w Ekipie, jedna linia w pozostałych zakładkach.
 - **Kwoty i kilogramy** przez `formatAmount` z `lib/format.js`.
 
-### Ruch (tokeny w `App.css`, `Reveal.jsx`, `lib/motion.js`)
+### Ruch (tokeny w `App.css`, `useEnterOnce.js`, `Reveal.jsx`, `lib/motion.js`)
 
-- **Zasada:** ruch ma informować albo pomagać w orientacji; animujemy tylko `transform` i `opacity`, bez przejmowania przewijania, bez pętli. Bez bibliotek animacji.
+- **Zasada:** ruch ma informować albo pomagać w orientacji; animujemy tylko `transform` i `opacity` (wyjątek: `clip-path` przy rysowaniu profilu), bez przejmowania przewijania, bez pętli. Bez bibliotek animacji.
 - **Tokeny w `:root`:** `--dur-fast` 150 ms, `--dur-base` 250 ms, `--dur-enter` 600 ms, `--dur-draw` 900 ms, `--ease-out-soft` `cubic-bezier(.2,.7,.2,1)`, `--ease-in-out`, `--enter-shift` 14 px, `--stagger` 60 ms. Nowe animacje biorą czasy i krzywe z tokenów.
 - **`<Reveal id="…" order={n} className="card">`** zastępuje `<div className="card">` głównych kart zakładek: karta wjeżdża raz (opacity + przesunięcie z dołu), gdy pojawi się na ekranie; `order` daje opóźnienie `n × --stagger`. Pamięć „już widziane” jest w module (`lib/motion.js`), w zakresie wyprawy (`RevealScopeProvider` w `Dashboard`) — wejście nie powtarza się przy zmianie zakładki ani po odświeżeniu danych (po przeładowaniu strony tak).
 - **Treść nie zależy od animacji:** stan bazowy w CSS = stan końcowy. JS dodaje `.reveal-wait` (tylko `opacity: 0`) przed malowaniem wyłącznie, gdy jest IntersectionObserver, nie ma `prefers-reduced-motion` i karta nie była widziana. Obserwator: `threshold: 0`, `rootMargin: 0px 0px -48px 0px` — karta odsłania się, gdy tylko jej górna krawędź wejdzie na ekran (także karta wyższa niż ekran); 48 px to mniej niż dolny odstęp `.app-main` (50–84 px), więc ostatnia karta na stronie też się odsłoni. Jeśli obserwator nie wywoła callbacku w 1,2 s (żadnego, także `isIntersecting = false`), karta pokazuje się bez animacji. `markSeen` przy odsłonięciu, nie przy montowaniu (StrictMode). Po `animationend` klasy znikają — na karcie nie zostaje `transform` (psułby `position: fixed` dialogów).
+- **`useEnterOnce(el, {…})`** — wspólna logika `Reveal` i rysowania (obserwator, „już widziane”, wyjścia awaryjne, sprzątanie klas). `el` pochodzi ze stanu (callback ref), więc hook rusza też, gdy element pojawi się później; element o rozmiarze 0 czeka na rozmiar; zmiana `id` zaczyna od nowa bez odmontowania. `animationend` bąbelkuje, dlatego liczy się tylko nazwa `endAnimation` na samym elemencie lub jego grupach (`endTarget`); zapasowe sprzątanie po 2,5 s. Przy `minRatio` > 0 decyduje `intersectionRatio`, nie samo `isIntersecting`.
+- **Rysowanie profilu (`useDrawOnce`):** `ElevationProfile` (`drawId`, start przy 40% wykresu na ekranie) i miniatury w `Trasy` rysują się raz od startu do mety: `.draw-line` przez `clip-path: inset()`, potem `.draw-fill` (opacity). Nie `stroke-dashoffset`: miniatury mają `vector-effect: non-scaling-stroke`, a trasa B w porównaniu własne kreskowanie. Grupa `.draw-fill` musi być zawsze w SVG (także pusta), bo jej animacja kończy rysowanie. Osie, kursor i obsługa wskaźnika są poza animacją — przeciąganie działa od razu.
+- **Pasek pakowania:** wypełnienie ma 100% szerokości i `translateX(pct − 100%)` w torze z `overflow: hidden` — nie animować `width`.
 - **Nie owijać w `Reveal`:** formularzy (np. „Dodaj załącznik”), mapy Leaflet, elementów `sticky` (`.cat-bar-wrap`), wierszy list, dialogów.
 - **`prefers-reduced-motion`:** globalna reguła w `App.css` wyłącza animacje i przejścia; każda animacja w JS (rAF) sama sprawdza `prefersReducedMotion()`.
 
