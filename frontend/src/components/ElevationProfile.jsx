@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   GRADE_BANDS, gradeColor, profileGrades, nearestIndex, formatDistance, formatMeters, formatGrade,
 } from "../lib/routes";
+import { useDrawOnce } from "./useEnterOnce";
 
 const HEIGHT = 180;
 const BAND_WINDOW_M = 500;   // pasma kolorów: nachylenie uśrednione na dłuższym odcinku
@@ -24,18 +25,21 @@ function ticks(min, max, target) {
 // Profil wysokości: oś X = dystans, oś Y = wysokość (wygładzona przez backend).
 // series: [{ profile: [[dystans_m, wysokość_m, lat, lon], …], color?, dashed?, label? }] — jedna trasa
 // albo dwie w porównaniu (wspólne osie). onActive(dystans|null) synchronizuje punkty na mapie.
-export default function ElevationProfile({ series, kind, activeDistance, onActive }) {
-  const wrapRef = useRef(null);
+// drawId: klucz jednorazowego rysowania od startu do mety (bez niego profil jest od razu gotowy).
+export default function ElevationProfile({ series, kind, activeDistance, onActive, drawId }) {
+  const [wrap, setWrap] = useState(null);
   const [width, setWidth] = useState(600);
   const single = series.length === 1;
 
   useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
+    if (!wrap) return;
     const ro = new ResizeObserver(([entry]) => setWidth(Math.max(240, entry.contentRect.width)));
-    ro.observe(el);
+    ro.observe(wrap);
     return () => ro.disconnect();
-  }, []);
+  }, [wrap]);
+
+  // Start, gdy widać już sporą część wykresu — na telefonie profil jest pod mapą
+  useDrawOnce(wrap, drawId, 0.4);
 
   const geo = useMemo(() => {
     const total = Math.max(...series.map(s => s.profile[s.profile.length - 1][0])) || 1;
@@ -114,7 +118,7 @@ export default function ElevationProfile({ series, kind, activeDistance, onActiv
   const ax = activeDistance == null ? 0 : geo.x(Math.min(activeDistance, geo.total));
 
   return (
-    <div className="elevation" ref={wrapRef}>
+    <div className="elevation" ref={setWrap}>
       <svg
         className="elevation-svg"
         viewBox={`0 0 ${width} ${HEIGHT}`}
@@ -140,14 +144,19 @@ export default function ElevationProfile({ series, kind, activeDistance, onActiv
           </text>
         ))}
 
-        {geo.bands
-          ? geo.bands.map((b, i) => <path key={i} d={b.d} fill={b.color} stroke={b.color} strokeWidth={0.75} />)
-          : single && <path className="elevation-area" d={geo.paths[0].area} />}
-        {geo.paths.map((p, i) => (
-          <path key={i} className={`elevation-line ${geo.bands ? "on-bands" : ""}`} d={p.line}
-            style={series[i].color ? { stroke: series[i].color } : undefined}
-            strokeDasharray={series[i].dashed ? "7 5" : undefined} />
-        ))}
+        {/* Grupa wypełnienia także w porównaniu (pusta): koniec jej animacji kończy rysowanie */}
+        <g className="draw-fill">
+          {geo.bands
+            ? geo.bands.map((b, i) => <path key={i} d={b.d} fill={b.color} stroke={b.color} strokeWidth={0.75} />)
+            : single && <path className="elevation-area" d={geo.paths[0].area} />}
+        </g>
+        <g className="draw-line">
+          {geo.paths.map((p, i) => (
+            <path key={i} className={`elevation-line ${geo.bands ? "on-bands" : ""}`} d={p.line}
+              style={series[i].color ? { stroke: series[i].color } : undefined}
+              strokeDasharray={series[i].dashed ? "7 5" : undefined} />
+          ))}
+        </g>
 
         {activeDistance != null && (
           <g className="elevation-cursor">

@@ -714,10 +714,11 @@ button.badge { border: none; cursor: pointer; }
   flex: 1; height: 6px; border-radius: 4px;
   background: var(--surface-2); overflow: hidden;
 }
+/* Pełna szerokość wysunięta w lewo (translateX w Ekwipunek.jsx), tor przycina — bez przeliczania układu */
 .progress-fill {
-  height: 100%; border-radius: 4px;
+  width: 100%; height: 100%; border-radius: 4px;
   background: var(--brand-3);
-  transition: width 0.4s ease;
+  transition: transform var(--dur-base) var(--ease-out-soft), background var(--dur-base);
 }
 .progress-fill.done { background: var(--success); }
 .progress-label {
@@ -1153,6 +1154,21 @@ input.name-input {
   to   { opacity: 1; transform: none; }
 }
 
+/* ── Rysowanie profilu (useDrawOnce): linia od startu do mety, potem wypełnienie ──
+   clip-path zamiast stroke-dashoffset: miniatury mają vector-effect: non-scaling-stroke, a trasa B
+   w porównaniu własne kreskowanie. Ujemny margines, żeby nie uciąć grubości linii.
+   Stan bazowy = stan końcowy; backwards trzyma stan „from” w czasie opóźnienia wypełnienia. */
+.draw-wait .draw-line, .draw-wait .draw-fill { opacity: 0; }
+.draw-run .draw-line { animation: drawLine var(--dur-draw) var(--ease-in-out) backwards; }
+.draw-run .draw-fill { animation: drawFill var(--dur-base) var(--ease-out-soft) var(--dur-draw) backwards; }
+@keyframes drawLine {
+  from { clip-path: inset(-4px 100% -4px -4px); }
+  to   { clip-path: inset(-4px); }
+}
+@keyframes drawFill {
+  from { opacity: 0; }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1161,7 +1177,7 @@ input.name-input {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   /* Gdyby ustawienie zmieniło się w trakcie czekania na wjazd w ekran — treść i tak widoczna */
-  .reveal-wait { opacity: 1; }
+  .reveal-wait, .draw-wait .draw-line, .draw-wait .draw-fill { opacity: 1; }
 }
 
 /* Utility classes dla SVG ikon */

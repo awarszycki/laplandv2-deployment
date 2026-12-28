@@ -133,7 +133,8 @@ export default function RouteCompare({ routes, aId, bId, onChange, onBack }) {
       <div className="card">
         <div className="card-title"><span><LuMountain size={16} /></span> Profile wysokości</div>
         {hasElevation && (
-          <ElevationProfile series={series} kind={a.kind} activeDistance={active} onActive={setActive} />
+          <ElevationProfile series={series} kind={a.kind} activeDistance={active} onActive={setActive}
+            drawId={`porownanie:${a.id}:${b.id}`} />
         )}
         {ready && !hasElevation && <div className="empty-state">Co najmniej jedna z tras nie ma danych wysokości</div>}
         {!ready && !(ea || eb) && <div className="empty-state">Wczytywanie…</div>}

@@ -255,7 +255,8 @@ export default function RouteDetail({
       <div className="card">
         <div className="card-title"><span><LuMountain size={16} /></span> Profil wysokości</div>
         {track && hasElevation && (
-          <ElevationProfile series={series} kind={route.kind} activeDistance={active} onActive={setActive} />
+          <ElevationProfile series={series} kind={route.kind} activeDistance={active} onActive={setActive}
+            drawId={`profil:${route.id}`} />
         )}
         {track && !hasElevation && <div className="empty-state">Brak danych wysokości w pliku GPX</div>}
         {!track && !trackError && <div className="empty-state">Wczytywanie…</div>}

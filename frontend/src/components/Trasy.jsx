@@ -9,11 +9,14 @@ import {
   isSelected, voteCount,
 } from "../lib/routes";
 import Reveal from "./Reveal";
+import { useDrawOnce } from "./useEnterOnce";
 
 const NO_DAY = "none";   // filtr „bez dnia”
 
 // Miniatura profilu wysokości na karcie (z ~60 wartości zapisanych w bazie)
-function Sparkline({ values }) {
+function Sparkline({ values, drawId }) {
+  const [svg, setSvg] = useState(null);
+  useDrawOnce(svg, drawId);
   if (!values || values.length < 2) return <div className="route-spark route-spark-empty">brak wysokości</div>;
   const w = 120, h = 36;
   const lo = Math.min(...values), hi = Math.max(...values);
@@ -24,9 +27,9 @@ function Sparkline({ values }) {
   ]);
   const line = "M" + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L");
   return (
-    <svg className="route-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-      <path className="route-spark-area" d={`${line}L${w},${h}L0,${h}Z`} />
-      <path className="route-spark-line" d={line} />
+    <svg ref={setSvg} className="route-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+      <path className="route-spark-area draw-fill" d={`${line}L${w},${h}L0,${h}Z`} />
+      <path className="route-spark-line draw-line" d={line} />
     </svg>
   );
 }
@@ -67,7 +70,7 @@ function RouteCard({ route, root, versions, members, onOpen }) {
             <span className="route-card-stat"><LuArrowUp size={14} /> {formatMeters(route.ascent_m)}</span>
             <span className="route-card-stat"><LuClock size={14} /> {formatDuration(estimateMinutes(route))}</span>
           </div>
-          <Sparkline values={route.profile_preview} />
+          <Sparkline values={route.profile_preview} drawId={`spark:${route.id}`} />
         </div>
         <div className="route-card-meta">
           <span>{author ? `proponuje ${author}` : ""}</span>
