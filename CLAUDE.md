@@ -43,17 +43,21 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         ├── main.jsx, App.jsx, App.css
         ├── api.js            # klient API — obecnie NIEUŻYWANY (komponenty wołają fetch("/api/...") bezpośrednio)
         ├── lib/
-        │   ├── format.js         # formatAmount: liczby po polsku („4 190,89”) — bez Reacta
+        │   ├── format.js         # formatAmount: liczby po polsku („4 190,89”), plural: odmiana po liczbie — bez Reacta
         │   ├── finance.js        # czysta logika rozliczeń (salda, kto komu ile, szczegóły kosztów osoby) — bez Reacta
         │   ├── attachments.js    # kategorie, dozwolone typy, formatowanie, URL-e plików — bez Reacta
         │   ├── routes.js         # trasy: rodzaje, czas, nachylenie, wersje, różnice, formatowanie — bez Reacta
         │   ├── profile.js        # profil do rysowania: wygładzanie, skala osi Y, nachylenie i jego kolory — bez Reacta
         │   ├── mapTiles.js       # warstwy Mapy.com / OpenTopoMap, atrybucja, sprawdzenie klucza
         │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
-        │   ├── motion.js         # ruch: prefersReducedMotion(), pamięć „już widziane” (hasSeen/markSeen) — bez Reacta
+        │   ├── motion.js         # ruch: prefersReducedMotion(), pamięć „już widziane” (hasSeen/markSeen), rideFrames (przejazd po linii) — bez Reacta
         │   └── colors.js         # wybór koloru avatara (tokeny --c-1…--c-8 w App.css)
         └── components/
-            ├── Logo.jsx          # logo (inline SVG): znak + słowo w nagłówku, z hasłem na ekranie wyboru
+            ├── Logo.jsx          # logo (inline SVG) w nagłówku: znak + słowo
+            ├── LogoHero.jsx      # duże logo z animacją na ekranie wyboru wypraw (dotknięcie powtarza)
+            ├── useStage.js       # hook: efekt otwarcia ekranu przy każdym otwarciu (draw, ride, appear, flare, count)
+            ├── StageDot.jsx, StageNumber.jsx    # kropka z rozbłyskiem; liczba, która się dolicza
+            ├── TeamRope.jsx, PaidBar.jsx, BackpackGauge.jsx, PaperPlane.jsx  # góra Ekipy / Finansów / Ekwipunku / Plików
             ├── Reveal.jsx        # jednorazowe wejście karty; RevealScopeProvider w Dashboard
             ├── useEnterOnce.js   # hook: jednorazowa animacja po wjeździe w ekran (Reveal) + useDrawOnce (rysowanie profilu)
             ├── LightSweep.jsx    # jednorazowy przebieg światła; FreshSweep — przez nowo dodaną pozycję
@@ -152,18 +156,26 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **`<Reveal id="…" order={n} className="card">`** zastępuje `<div className="card">` głównych kart zakładek: karta wjeżdża raz (opacity + przesunięcie z dołu), gdy pojawi się na ekranie; `order` daje opóźnienie `n × --stagger`. Pamięć „już widziane” jest w module (`lib/motion.js`), w zakresie wyprawy (`RevealScopeProvider` w `Dashboard`) — wejście nie powtarza się przy zmianie zakładki ani po odświeżeniu danych (po przeładowaniu strony tak).
 - **Treść nie zależy od animacji:** stan bazowy w CSS = stan końcowy. JS dodaje `.reveal-wait` (tylko `opacity: 0`) przed malowaniem wyłącznie, gdy jest IntersectionObserver, nie ma `prefers-reduced-motion` i karta nie była widziana. Obserwator: `threshold: 0`, `rootMargin: 0px 0px -48px 0px` — karta odsłania się, gdy tylko jej górna krawędź wejdzie na ekran (także karta wyższa niż ekran); 48 px to mniej niż dolny odstęp `.app-main` (50–84 px), więc ostatnia karta na stronie też się odsłoni. Jeśli obserwator nie wywoła callbacku w 1,2 s (żadnego, także `isIntersecting = false`), karta pokazuje się bez animacji. `markSeen` przy odsłonięciu, nie przy montowaniu (StrictMode). Po `animationend` klasy znikają — na karcie nie zostaje `transform` (psułby `position: fixed` dialogów).
 - **`useEnterOnce(el, {…})`** — wspólna logika `Reveal` i rysowania (obserwator, „już widziane”, wyjścia awaryjne, sprzątanie klas). `el` pochodzi ze stanu (callback ref), więc hook rusza też, gdy element pojawi się później; element o rozmiarze 0 czeka na rozmiar; zmiana `id` zaczyna od nowa bez odmontowania. `animationend` bąbelkuje, dlatego liczy się tylko nazwa `endAnimation` na samym elemencie lub jego grupach (`endTarget`); zapasowe sprzątanie po 3,5 s (musi być dłuższe niż najdłuższa animacja). `onRun` rusza razem z animacją (dla ruchu w JS) i może zwrócić funkcję sprzątającą. Przy `minRatio` > 0 decyduje `intersectionRatio`, nie samo `isIntersecting`.
+- **Efekt otwarcia (`useStage.js`):** jeden na górze każdej zakładki poza Trasami i na ekranie wyboru, przy **każdym** otwarciu (nie raz na sesję), 1,3–1,8 s (logo 2 s).
+  - Rusza przy zamontowaniu, w `useLayoutEffect`. Zakładki są odmontowywane przy przełączaniu i renderowane po wczytaniu danych, więc odświeżenie, edycja i filtr go nie powtarzają. Nie nadawaj tym komponentom `key` zależnego od danych.
+  - `element.animate()` z `fill: backwards`; CSS opisuje tylko stan końcowy. Elementy z tym samym `timing` są zsynchronizowane, a moment zdarzenia to ułamek drogi (`offset` / `at`), nie czas.
+  - Rysunki mają stałą wysokość. Kropka i samolot są w nakładce HTML (`.stage-layer`), z `pointer-events: none`.
+  - `StageNumber`: prawdziwa wartość jest w DOM od początku (szerokość, czytnik ekranu), a doliczana to nakładka `aria-hidden` — jedyny wyjątek od „tylko `transform`, `opacity`, `clip-path`”.
+  - Tych elementów nie owijać w `Reveal`. Zmiana zakładki przewija stronę na górę (`changeTab` w `Dashboard`), żeby efekt był widoczny.
+  - `BackpackGauge`: rysunek 1:1 w px, bo `clip-path: path()` się nie skaluje; kształt `BODY` musi być taki sam jak w `.pack-body` w `App.css`. Pokazuje wybraną osobę; 100% tylko, gdy spakowane jest wszystko.
+  - `PaidBar`: suma wydatków w zł; segmenty z `calculateMemberBreakdown().totalPaid` zawsze sumują się do całości (brakujący płatnik → „Inne”).
 - **Rysowanie profilu (`useDrawOnce`):** `ElevationProfile` (`drawId`, start przy 40% wykresu na ekranie) i miniatury w `Trasy` rysują się raz od startu do mety: `.draw-line` przez `clip-path: inset()`, potem `.draw-fill` (opacity). Nie `stroke-dashoffset`: miniatury mają `vector-effect: non-scaling-stroke`, a trasa B w porównaniu własne kreskowanie. Grupa `.draw-fill` musi być zawsze w SVG (także pusta), bo jej animacja kończy rysowanie. Osie, kursor i obsługa wskaźnika są poza animacją — przeciąganie działa od razu.
 - **Kropka na profilu (`ProfileDot.jsx`):** jedzie na czole rysowanej linii i zostaje na szczycie (indeks `top` ze `smoothProfile`, nie najwyższy punkt linii); stan bazowy = szczyt. `element.animate()` na `transform`: `offset` = ułamek szerokości, krzywa w `options.easing` (ta sama co `drawLine`), między punktami kluczowymi `linear` — inaczej kropka rozjedzie się z linią. Nakładka HTML nad wykresem, **nie element SVG**: animowany `transform` wewnątrz SVG przelicza w Chromium układ w każdej klatce. Bez kropki w porównaniu dwóch tras (pomarańczowy = trasa B).
 - **Przebieg światła (`LightSweep.jsx`):** jednorazowa nakładka (`pointer-events: none`), znika po `animationend`; rodzic musi mieć `position: relative`. Po wyborze wariantu na karcie „Decyzja ekipy” oraz przez nowo dodaną trasę, wersję, plik i wydatek (`FreshSweep`).
 - **„Nowa pozycja” (`markFresh` / `takeFresh` w `lib/motion.js`):** oznaczają ją tylko handlery dodawania w `Dashboard`, po odpowiedzi API. Światło rusza, gdy pozycja pojawi się na ekranie; znacznik zużywa się przy odtworzeniu i wygasa po 30 s.
 - **Decyzje:** wybrany wariant ma stałą gradientową krawędź i nieruchomą poświatę (`.route-card.selected`, `.card.chosen`). Głos: pierścień i podskok licznika dopiero po potwierdzeniu z API. Cofnięcie i błąd — bez efektu.
-- **Pasek pakowania:** przejście na 100% raz rozbłyska na zielono; `ProgressBar` wymaga `key` tam, gdzie przełącza się lista (osoba, kategoria). Wypełnienie ma 100% szerokości i `translateX(pct − 100%)` w torze z `overflow: hidden` — nie animować `width`.
+- **Paski pakowania (kategoria, wspólna lista) i plecak:** przejście na 100% raz rozbłyska na zielono; `ProgressBar` wymaga `key` tam, gdzie przełącza się lista (osoba, kategoria). Wypełnienie ma 100% szerokości i `translateX(pct − 100%)` w torze z `overflow: hidden` — nie animować `width`.
 - **Nie owijać w `Reveal`:** formularzy (np. „Dodaj załącznik”), mapy Leaflet, elementów `sticky` (`.cat-bar-wrap`), wierszy list, dialogów.
 - **`prefers-reduced-motion`:** globalna reguła w `App.css` wyłącza animacje i przejścia; każda animacja w JS (rAF) sama sprawdza `prefersReducedMotion()`.
 
 ### Logo i ikony
 
-- Znak „Profil wysokości” (`Logo.jsx`): kolory z tokenów `App.css` — profil `--text`, kropka `--logo-dot` (= `--highlight`), obwódka kropki `--logo-bg` (= tło, na którym stoi znak). `inline` = znak i słowo w jednym wierszu (nagłówek), bez niego układ pionowy z hasłem (wybór wyprawy).
+- Znak „Profil wysokości” (`Logo.jsx`): kolory z tokenów `App.css` — profil `--text`, kropka `--logo-dot` (= `--highlight`), obwódka kropki `--logo-bg` (= tło, na którym stoi znak). `inline` = znak i słowo w jednym wierszu (nagłówek). Na ekranie wyboru jest `LogoHero.jsx` z tą samą granią — zmianę kształtu wprowadź w obu plikach.
 - Ikony w `frontend/public/` generuje `cd frontend && npm run icons` (`@resvg/resvg-js`, tylko dev) — **nie edytuj ich ręcznie**; uruchom po zmianie znaku lub tokenów `--bg`, `--text`, `--highlight` i zacommituj wynik. Favicon ma większą kropkę (czytelność w 16 px), `apple-touch-icon` pełne tło (iOS sam zaokrągla), `icon-maskable-512` margines na przycięcie w Androidzie.
 - `manifest.webmanifest`: `theme_color` = `--brand-1` (tak samo jak `<meta name="theme-color">`), `background_color` = `--bg` — przy zmianie tokenów popraw ręcznie. Link w `index.html` musi mieć `crossorigin="use-credentials"`, inaczej Basic Auth zwraca 401. `display: browser` — skrót otwiera się w zwykłej przeglądarce.
 

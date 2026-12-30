@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import DeleteProjectDialog from "./DeleteProjectDialog";
-import Logo from "./Logo";
+import LogoHero from "./LogoHero";
 import { getAvatarColor, initials } from "../lib/colors";
 
 export default function ProjectSelector({ onSelectProject }) {
@@ -55,7 +55,7 @@ export default function ProjectSelector({ onSelectProject }) {
       <div className="app-bg-overlay" style={{ backgroundImage: "url('/image_44d1c1.jpg')" }} />
 
       <h1 className="login-logo">
-        <Logo size={96} tagline />
+        <LogoHero />
       </h1>
 
       <div style={{ width: "100%", maxWidth: "480px", display: "flex", flexDirection: "column", gap: "16px", zIndex: 10 }}>

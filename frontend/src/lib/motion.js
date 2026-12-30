@@ -43,3 +43,24 @@ export function takeFresh(key) {
   fresh.delete(key);
   return valid;
 }
+
+// Klatki przejazdu po linii odsłanianej od lewej do prawej (kropka, samolot).
+// Czoło odsłaniania ma x = krzywa(t) · szerokość, dlatego offset klatki to ułamek szerokości,
+// krzywą ustawia się dla całej animacji (options.easing), a między klatkami zostaje linear.
+// pts — punkty linii we współrzędnych viewBox width × height, x rosnąco; end — indeks punktu, na którym
+// element zostaje (stan bazowy, translate 0). from / to — zakres x odsłaniania.
+// Element musi mieć rozmiar wykresu: translate w % jest wtedy ułamkiem wykresu.
+const MAX_FRAMES = 240;   // tyle, żeby kropka nie ścinała stromych zboczy na szerokim ekranie
+
+export function rideFrames(pts, end, width, height, from = pts[0][0], to = pts[pts.length - 1][0]) {
+  const span = to - from;
+  const [ex, ey] = pts[end];
+  const step = Math.max(1, Math.ceil(end / MAX_FRAMES));
+  const move = ([x, y]) => `translate(${((x - ex) / width) * 100}%, ${((y - ey) / height) * 100}%)`;
+  const frames = [];
+  if (pts[0][0] > from) frames.push({ offset: 0, transform: move(pts[0]) });
+  for (let i = 0; i < end; i += step) frames.push({ offset: (pts[i][0] - from) / span, transform: move(pts[i]) });
+  frames.push({ offset: (ex - from) / span, transform: "translate(0%, 0%)" });
+  if (ex < to) frames.push({ offset: 1, transform: "translate(0%, 0%)" });
+  return frames;
+}

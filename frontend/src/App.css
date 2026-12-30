@@ -292,9 +292,6 @@ html, body, #root {
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 10px 18px;
 }
-/* Cztery statystyki: 2×2 na telefonie, w jednym rzędzie od 520px */
-.stat-row.four { grid-template-columns: repeat(2, 1fr); }
-@media (min-width: 520px) { .stat-row.four { grid-template-columns: repeat(4, 1fr); } }
 .stat { min-width: 0; }
 .stat-label {
   display: flex; align-items: center; gap: 5px;
@@ -1182,6 +1179,128 @@ input.name-input {
   background: var(--highlight); box-shadow: 0 0 0 2px var(--surface-1);
 }
 .route-spark .profile-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; box-shadow: 0 0 0 1.5px var(--surface-2); }
+
+/* ── Efekty otwarcia ekranu (useStage.js) ──
+   Jeden na górze każdej zakładki, przy każdym otwarciu. Tu jest tylko stan końcowy: ruch robi
+   element.animate. Rysunki mają stałą wysokość, więc układ nie skacze. */
+.stage { padding: 14px 16px; }
+.stage-label {
+  font-size: var(--fs-label); font-weight: 600; line-height: 1.5; color: var(--text-dim);
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.stage-layer { position: absolute; inset: 0; pointer-events: none; }
+.stage-dot {
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: var(--highlight); box-shadow: 0 0 0 3px var(--dot-ring, var(--surface-1));
+}
+.stage-flare {
+  position: absolute; inset: -4px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, var(--highlight-soft) 0%, var(--highlight) 38%, transparent 70%);
+}
+.stage-number { position: relative; display: inline-block; }
+.stage-number-run { position: absolute; right: 0; top: 0; }
+.stage-number.counting .stage-number-value { opacity: 0; }   /* nadal w drzewie dostępności */
+
+/* Wybór wypraw: duże logo */
+.logo-hero {
+  display: flex; flex-direction: column; align-items: center; margin: 0 auto;
+  padding: 0; border: none; background: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.logo-hero-mark { position: relative; display: block; width: 240px; height: 172.5px; margin-bottom: 14px; --dot-ring: var(--logo-bg); }
+.logo-hero-mark > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.logo-hero-fill { fill: var(--text); }
+.logo-hero-ridge { opacity: 0; }
+.logo-hero-ridge path { fill: none; stroke: var(--text); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.logo-hero-mark .stage-dot { width: 32px; height: 32px; margin: -16px 0 0 -16px; box-shadow: 0 0 0 6px var(--logo-bg); }
+.logo-hero .logo-word > span { display: inline-block; }
+
+/* Ekipa: lina */
+.rope { --size: 40px; position: relative; height: 100px; margin-top: 4px; }
+.rope.named { --size: 48px; }
+.rope > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rope path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.rope-line { stroke: var(--text); stroke-width: 5; }
+.rope-twist { stroke: var(--surface-1); stroke-width: 1.5; stroke-dasharray: 2 5; }
+.rope-people { list-style: none; }
+.rope-people li {
+  position: absolute; width: var(--slot); margin: calc(var(--size) / -2) 0 0 calc(var(--slot) / -2);
+  display: flex; flex-direction: column; align-items: center; transform-origin: 50% calc(var(--size) / 2);
+}
+.rope-people .avatar { width: var(--size); height: var(--size); font-size: 14px; flex-shrink: 0; box-shadow: 0 0 0 3px var(--surface-1); }
+.rope-people .rope-rest { background: var(--surface-2-hover); color: var(--text); }
+.rope-name {
+  max-width: 100%; margin-top: 4px; padding: 0 2px; font-size: 13px; font-weight: 600; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--surface-1);
+}
+.rope-empty { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+
+/* Finanse: suma i pasek płacących */
+.paid-total { font-size: clamp(32px, 10vw, 44px); line-height: 1.1; }
+.paid-bar { position: relative; height: 26px; margin: 8px 7px 8px 0; }
+.paid-segments { display: flex; gap: 2px; height: 100%; }
+.paid-segments > span {
+  flex: 0 1 0; min-width: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: var(--text-on-badge);
+}
+.paid-segments > span:first-child { border-radius: 6px 0 0 6px; }
+.paid-segments > span:last-child { padding-right: 10px; }   /* miejsce na kropkę */
+.paid-segments.empty { border: 2px dashed var(--line-strong); border-radius: 6px; }
+.paid-bar .stage-dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+.paid-legend { display: flex; gap: 14px; font-size: 14px; line-height: 1.4; color: var(--text-dim); white-space: nowrap; }
+.paid-payer { display: flex; gap: 5px; min-width: 0; }
+.paid-payer > span { overflow: hidden; text-overflow: ellipsis; }
+.paid-payer strong { color: var(--text); }
+.paid-more { margin-left: auto; }
+
+/* Ekwipunek: plecak */
+.pack { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+.pack-art { position: relative; flex-shrink: 0; }
+.pack-body {   /* ten sam kształt co BODY w BackpackGauge.jsx */
+  position: absolute; inset: 0; background: var(--surface-2);
+  clip-path: path("M22 38 C22 20 36 13 54 13 C72 13 86 20 86 38 V94 Q86 106 74 106 H34 Q22 106 22 94 Z");
+}
+.pack-fill {
+  position: absolute; left: 0; right: 0; top: 13px; height: 93px; background: var(--brand-3);
+  transition: transform var(--dur-base) var(--ease-out-soft), background var(--dur-base);
+}
+.pack-wave { position: absolute; left: 0; bottom: 100%; width: 300%; height: 13px; margin-bottom: -1px; transform: scaleY(0); transform-origin: 50% 100%; }
+.pack-wave path { fill: var(--brand-3); }
+.pack.done .pack-fill { background: var(--success); }
+.pack.done .pack-wave path { fill: var(--success); }
+.pack-outline { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pack-outline path { fill: none; stroke: var(--text); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.pack-outline .pack-details { stroke-width: 2.5; }
+.pack-marker { position: absolute; left: 0; top: 0; pointer-events: none; transition: transform var(--dur-base) var(--ease-out-soft); }
+.pack-flash {
+  position: absolute; inset: 14px 22px; border-radius: 24px; opacity: 0;
+  background: var(--success); box-shadow: 0 0 30px 12px var(--success);
+  animation: progressFlash 900ms var(--ease-out-soft) var(--dur-base);
+}
+.pack-info { flex: 1; min-width: 0; }
+.pack-name { font-size: 16px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pack-name strong { color: var(--text); }
+.pack-pct { font-family: var(--font-number); font-size: 54px; font-weight: var(--fw-hero); line-height: 1.05; }
+.pack-pct-sign { margin-left: 3px; font-size: 0.55em; color: var(--text-dim); }
+.pack-pct.muted { color: var(--text-faint); }
+.pack.done .pack-pct, .pack.done .pack-pct-sign { color: var(--success); }
+.pack-count { font-size: 15px; color: var(--text-dim); }
+
+/* Pliki: papierowy samolot */
+.flight { display: flex; align-items: center; gap: 18px; }
+/* Margines w px, nie w %: samolot ląduje tuż przy kropce i liczbie także na szerokim ekranie */
+.flight-sky { position: relative; flex: 1; min-width: 0; height: 76px; margin-right: 36px; }
+.flight-sky .stage-dot { margin-left: 25px; }
+.flight-sky > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.flight-sky > svg path { fill: none; stroke: var(--text-dim); stroke-width: 2.5; stroke-dasharray: 7 7; vector-effect: non-scaling-stroke; }
+.flight-plane { position: absolute; width: 40px; height: 32px; margin: -16px 0 0 -20px; }
+.flight-plane svg { display: block; width: 100%; height: 100%; }
+.plane-wing { fill: var(--text); }
+.plane-fold { fill: var(--line-strong); }
+.flight-count { display: flex; flex-direction: column; align-items: center; color: var(--text-dim); font-size: 15px; font-weight: 600; line-height: 1.2; }
+.flight-count strong { font-family: var(--font-number); font-size: 48px; font-weight: var(--fw-hero); line-height: 1; color: var(--text); }
+.flight-summary { margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--text-dim); }
 
 /* ── Jeden przebieg światła (LightSweep.jsx): nowa pozycja, chwila wyboru wariantu ──
    Stan bazowy pasa jest poza kadrem, więc bez animacji nic nie widać. */

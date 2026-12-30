@@ -9,6 +9,7 @@ import {
   LuPencil, LuCheck, LuX,
 } from "react-icons/lu";
 import Reveal from "./Reveal";
+import BackpackGauge from "./BackpackGauge";
 
 
 export const CATEGORIES = [
@@ -168,8 +169,11 @@ export default function Ekwipunek({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
 
-      {/* ── Profil uczestnika + waga całkowita ── */}
-      <Reveal id="ekwipunek-uczestnik" className="card">
+      {/* ── Spakowanie i waga uczestnika (bez Reveal: plecak ma własną animację) ── */}
+      <div className="card">
+        <BackpackGauge memberId={activeProfile} name={members.find(m => m.id === activeProfile)?.name}
+          packed={packedAll} total={totalAll} />
+
         <div className="section-label">Lista uczestnika</div>
 
         {/* Zakładki uczestników */}
@@ -190,14 +194,8 @@ export default function Ekwipunek({
           })}
         </div>
 
-        {/* Spakowanie i waga: osobista, wspólna (przedmioty „Biorę”), łącznie */}
-        <div className="stat-row four" style={{ marginBottom: totalAll > 0 ? "12px" : 0 }}>
-          <div className="stat">
-            <div className="stat-label">Spakowane</div>
-            <div className={`stat-value${totalAll > 0 && packedAll === totalAll ? " plus" : totalAll === 0 ? " muted" : ""}`}>
-              {totalAll > 0 ? `${packedAll}/${totalAll}` : "—"}
-            </div>
-          </div>
+        {/* Waga: osobista, wspólna (przedmioty „Biorę”), łącznie */}
+        <div className="stat-row">
           <div className="stat">
             <div className="stat-label">Osobisty</div>
             <div className={`stat-value${personalWeightG > 0 ? "" : " muted"}`}>
@@ -220,9 +218,7 @@ export default function Ekwipunek({
             </div>
           </div>
         </div>
-
-        <ProgressBar key={activeProfile} done={packedAll} total={totalAll} />
-      </Reveal>
+      </div>
 
       {/* ── Pasek kategorii ── */}
       <div className="cat-bar-wrap">
