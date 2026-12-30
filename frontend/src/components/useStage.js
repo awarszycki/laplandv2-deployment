@@ -66,18 +66,6 @@ function createStage(root) {
       animate(node, rideFrames(pts, end, width, height, from, to), timing);
     },
 
-    // Element pojawia się (skala 0,6 → 1), gdy czoło linii dojdzie do ułamka `at`
-    appear(node, at, timing) {
-      const hidden = { opacity: 0, transform: "scale(0.6)" };
-      animate(node, [
-        { offset: 0, ...hidden },
-        { offset: at, ...hidden },
-        { offset: Math.min(0.99, at + 0.07), opacity: 1, transform: "scale(1.14)" },
-        { offset: Math.min(1, at + 0.12), opacity: 1, transform: "scale(1)" },
-        { offset: 1, opacity: 1, transform: "scale(1)" },
-      ], timing);
-    },
-
     // Jeden rozbłysk (.stage-flare, w stanie bazowym niewidoczny)
     flare(node, delay) {
       animate(node, [
@@ -85,6 +73,24 @@ function createStage(root) {
         { opacity: 1, transform: "scale(1.4)", offset: 0.25 },
         { opacity: 0, transform: "scale(3.4)" },
       ], { duration: 620, delay, easing: easeOut });
+    },
+
+    // Własna animacja klatka po klatce: draw(t) dla t od 0 do `duration` ms, potem pętla się kończy.
+    // Zatrzymanie w trakcie zostawia ostatnią klatkę, tak jak cancel() pozostałych animacji
+    run(draw, duration) {
+      const start = performance.now();
+      let frame = null;
+      const tick = now => {
+        const t = Math.min(Math.max(0, now - start), duration);
+        draw(t);
+        frame = t < duration ? requestAnimationFrame(tick) : null;
+      };
+      tick(start);
+      stops.push(() => {
+        if (frame === null) return;
+        cancelAnimationFrame(frame);
+        draw(duration);
+      });
     },
 
     // Doliczanie od zera w StageNumber. Postęp bierzemy z animacji, więc liczba idzie równo z ruchem.

@@ -4,7 +4,8 @@ import ConfirmDialog from "./ConfirmDialog";
 import MemberExpenseDialog from "./MemberExpenseDialog";
 import { calculateBalances, calculateTransfers } from "../lib/finance";
 import { formatAmount } from "../lib/format";
-import { getAvatarColor, initials } from "../lib/colors";
+import { useMemberColor } from "./MemberColors";
+import { initials } from "../lib/colors";
 import Reveal from "./Reveal";
 import PaidBar from "./PaidBar";
 import { FreshSweep } from "./LightSweep";
@@ -12,6 +13,7 @@ import { FreshSweep } from "./LightSweep";
 const EUR_TO_PLN = 4.35;
 
 export default function Finanse({ members, expenses, currentUser, onAddExpense, onUpdateExpense, onDeleteExpense }) {
+  const colorOf = useMemberColor();
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({
     title: "",
@@ -138,7 +140,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
                   onClick={() => setSelectedMember(m)}
                   aria-label={`Pokaż szczegóły rozliczenia: ${m.name}`}
                 >
-                  <div className="avatar avatar-lg" style={{ background: getAvatarColor(m.id) }}>
+                  <div className="avatar avatar-lg" style={{ background: colorOf(m.id) }}>
                     {initials(m.name)}
                   </div>
                   <div className="balance-name">{m.name}</div>
@@ -233,7 +235,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
                     className={`chip ${form.payerId === m.id.toString() ? "active" : ""}`}
                     onClick={() => setForm(f => ({ ...f, payerId: m.id.toString() }))}
                   >
-                    <span className="avatar avatar-sm" style={{ background: getAvatarColor(m.id) }}>{initials(m.name)}</span>
+                    <span className="avatar avatar-sm" style={{ background: colorOf(m.id) }}>{initials(m.name)}</span>
                     {m.name}
                   </button>
                 ))}
@@ -275,7 +277,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
           {expenses.map(e => (
             <li key={e.id} className="expense-item">
               <FreshSweep id={`expense:${e.id}`} />
-              <div className="avatar" style={{ background: getAvatarColor(e.payerId), marginTop: "2px" }}>
+              <div className="avatar" style={{ background: colorOf(e.payerId), marginTop: "2px" }}>
                 {initials(getName(e.payerId))}
               </div>
               <div className="expense-info">

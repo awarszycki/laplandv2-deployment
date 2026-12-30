@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "./ConfirmDialog";
-import { getAvatarColor } from "../lib/colors";
+import { useMemberColor } from "./MemberColors";
 import { formatAmount } from "../lib/format";
 import {
   LuShirt, LuTent, LuUtensils, LuCompass,
@@ -73,6 +73,7 @@ export default function Ekwipunek({
   onAddGear, onToggleGear, onDeleteGear, onPatchGear,
   onAddSharedGear, onPatchSharedGear, onDeleteSharedGear,
 }) {
+  const colorOf = useMemberColor();
   const [activeProfile, setActiveProfile]   = useState(currentUser?.id || members[0]?.id || null);
   const [activeCat, setActiveCat]           = useState("clothing");
   const [newItem, setNewItem]               = useState("");
@@ -411,7 +412,7 @@ export default function Ekwipunek({
                     {taker ? (
                       <span
                         className={`badge${iMine ? " badge-strong" : ""}`}
-                        style={{ background: iMine ? undefined : getAvatarColor(taker.id), cursor: iMine ? "pointer" : "default" }}
+                        style={{ background: iMine ? undefined : colorOf(taker.id), cursor: iMine ? "pointer" : "default" }}
                         onClick={() => iMine && onPatchSharedGear(item.id, { taken_by: 0 })}
                         title={iMine ? "Kliknij żeby oddać" : ""}
                       >

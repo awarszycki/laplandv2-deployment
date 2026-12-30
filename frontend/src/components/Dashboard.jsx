@@ -6,6 +6,7 @@ import Ekwipunek  from "./Ekwipunek";
 import Pliki      from "./Pliki";
 import SelectedRoutesCard from "./SelectedRoutesCard";
 import { RevealScopeProvider } from "./Reveal";
+import { MemberColorsProvider } from "./MemberColors";
 import { markFresh } from "../lib/motion";
 
 // Mapa (Leaflet) ładowana dopiero po wejściu w zakładkę
@@ -413,6 +414,7 @@ export default function Dashboard({ project, onBack }) {
 
       {/* Wejście kart (Reveal) raz na wyprawę w sesji — nie przy każdej zmianie zakładki */}
       <RevealScopeProvider value={String(project.id)}>
+      <MemberColorsProvider members={members}>
       <main className="app-main">
         <div className={`trip-title${tab === "ekipa" ? "" : " compact"}`}>
           {tab === "ekipa" && project.description && <p>{project.description}</p>}
@@ -486,6 +488,7 @@ export default function Dashboard({ project, onBack }) {
           </Suspense>
         )}
       </main>
+      </MemberColorsProvider>
       </RevealScopeProvider>
 
       <nav className="mobile-bottom-nav">
