@@ -51,13 +51,14 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         │   ├── mapTiles.js       # warstwy Mapy.com / OpenTopoMap, atrybucja, sprawdzenie klucza
         │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
         │   ├── motion.js         # ruch: prefersReducedMotion(), pamięć „już widziane” (hasSeen/markSeen), rideFrames (przejazd po linii) — bez Reacta
-        │   └── colors.js         # wybór koloru avatara (tokeny --c-1…--c-8 w App.css)
+        │   └── colors.js         # kolory avatarów (tokeny --c-1…--c-8 w App.css): memberColors dla osób, getAvatarColor dla wypraw
         └── components/
             ├── Logo.jsx          # logo (inline SVG) w nagłówku: znak + słowo
             ├── LogoHero.jsx      # duże logo z animacją na ekranie wyboru wypraw (dotknięcie powtarza)
-            ├── useStage.js       # hook: efekt otwarcia ekranu przy każdym otwarciu (draw, ride, appear, flare, count)
+            ├── useStage.js       # hook: efekt otwarcia ekranu przy każdym otwarciu (draw, ride, flare, count, run)
+            ├── MemberColors.jsx  # kontekst z kolorami osób wyprawy: hook useMemberColor()
             ├── StageDot.jsx, StageNumber.jsx    # kropka z rozbłyskiem; liczba, która się dolicza
-            ├── TeamRope.jsx, PaidBar.jsx, BackpackGauge.jsx, PaperPlane.jsx  # góra Ekipy / Finansów / Ekwipunku / Plików
+            ├── RideFishing.jsx, PaidBar.jsx, BackpackGauge.jsx, PaperPlane.jsx  # góra Ekipy / Finansów / Ekwipunku / Plików
             ├── Reveal.jsx        # jednorazowe wejście karty; RevealScopeProvider w Dashboard
             ├── useEnterOnce.js   # hook: jednorazowa animacja po wjeździe w ekran (Reveal) + useDrawOnce (rysowanie profilu)
             ├── LightSweep.jsx    # jednorazowy przebieg światła; FreshSweep — przez nowo dodaną pozycję
@@ -143,25 +144,27 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **Styl:** ciemny, sportowy, inspirowany aplikacją UTMB (inspiracja, nie kopia: bez ich logo, nazw, zdjęć i krojów). Wszystkie kolory, kroje i skala są w tokenach w `:root`.
 - **Kroje:** Saira 700/800 (`--font-number`, `--font-heading`) tylko do liczb, nagłówków i tytułu wyprawy; Saira Semi Condensed do etykiet, przycisków i tekstu. Oba z npm (`@fontsource`), bez CDN.
 - **Skala:** `--fs-stat` 28/32 px, `--fs-section` 22/26 px, `--fs-hero`, `--fs-label` 12/13 px (telefon / od 769 px). Najmniejszy tekst w interfejsie: 12 px (wyjątek: atrybucja mapy).
-- **Kolory:** `--highlight` (pomarańczowy: aktywna zakładka, główny przycisk, wyróżnienia, „Łącznie”) zawsze z ciemnym tekstem `--text-on-badge`; `--accent` (niebieski) **tylko dla linków**; aktywny chip — białe wypełnienie. Gradient marki `--brand-1…3`: biały tekst na `--brand-3` nie spełnia kontrastu, dlatego nagłówek na telefonie kończy się `--brand-3-deep`.
+- **Kolory:** `--highlight` (pomarańczowy: aktywna zakładka, główny przycisk, wyróżnienia, „Łącznie”) zawsze z ciemnym tekstem `--text-on-badge`; `--accent` (niebieski) **tylko dla linków** (wyjątek: ryba w `RideFishing`); aktywny chip — białe wypełnienie. Gradient marki `--brand-1…3`: biały tekst na `--brand-3` nie spełnia kontrastu, dlatego nagłówek na telefonie kończy się `--brand-3-deep`.
 - **Kontrast:** tekst drugorzędny ≥ 7:1, pozostały ≥ 4,5:1 — sprawdź przy zmianie tokenów.
+- **Kolory osób:** zawsze przez `useMemberColor()` (`MemberColors.jsx`), nie `getAvatarColor(id)`. `memberColors()` przydziela je po rosnącym id: bez powtórzeń do 8 osób, dodanie osoby nie zmienia pozostałych, usunięcie może zmienić kolor osobie, która trafiła na zajęty.
 - **Skośne krawędzie** (`clip-path`): blok logo, `.badge`, `.stat-tile` (krawędź kafelka to tło + `::before`, bo `clip-path` ucina obramowanie; kolor wnętrza przez `--tile`).
 - **Tytuł wyprawy** (`.trip-title` w `Dashboard.jsx`): duży w Ekipie, jedna linia w pozostałych zakładkach.
 - **Kwoty i kilogramy** przez `formatAmount` z `lib/format.js`.
 
 ### Ruch (tokeny w `App.css`, `useEnterOnce.js`, `Reveal.jsx`, `lib/motion.js`)
 
-- **Zasada:** ruch ma informować albo pomagać w orientacji; animujemy tylko `transform` i `opacity` (wyjątek: `clip-path` przy rysowaniu profilu), bez przejmowania przewijania, bez pętli. Bez bibliotek animacji.
+- **Zasada:** ruch ma informować albo pomagać w orientacji; animujemy tylko `transform` i `opacity` (wyjątki: `clip-path` przy rysowaniu profilu, `RideFishing`), bez przejmowania przewijania, bez pętli. Bez bibliotek animacji.
 - **Tokeny w `:root`:** `--dur-fast` 150 ms, `--dur-base` 250 ms, `--dur-enter` 600 ms, `--dur-draw` 1400 ms, `--dur-sweep` 900 ms, `--ease-out-soft` `cubic-bezier(.2,.7,.2,1)`, `--ease-in-out`, `--enter-shift` 24 px, `--stagger` 90 ms. Nowe animacje biorą czasy i krzywe z tokenów.
 - **`<Reveal id="…" order={n} className="card">`** zastępuje `<div className="card">` głównych kart zakładek: karta wjeżdża raz (opacity + przesunięcie z dołu), gdy pojawi się na ekranie; `order` daje opóźnienie `n × --stagger`. Pamięć „już widziane” jest w module (`lib/motion.js`), w zakresie wyprawy (`RevealScopeProvider` w `Dashboard`) — wejście nie powtarza się przy zmianie zakładki ani po odświeżeniu danych (po przeładowaniu strony tak).
 - **Treść nie zależy od animacji:** stan bazowy w CSS = stan końcowy. JS dodaje `.reveal-wait` (tylko `opacity: 0`) przed malowaniem wyłącznie, gdy jest IntersectionObserver, nie ma `prefers-reduced-motion` i karta nie była widziana. Obserwator: `threshold: 0`, `rootMargin: 0px 0px -48px 0px` — karta odsłania się, gdy tylko jej górna krawędź wejdzie na ekran (także karta wyższa niż ekran); 48 px to mniej niż dolny odstęp `.app-main` (50–84 px), więc ostatnia karta na stronie też się odsłoni. Jeśli obserwator nie wywoła callbacku w 1,2 s (żadnego, także `isIntersecting = false`), karta pokazuje się bez animacji. `markSeen` przy odsłonięciu, nie przy montowaniu (StrictMode). Po `animationend` klasy znikają — na karcie nie zostaje `transform` (psułby `position: fixed` dialogów).
 - **`useEnterOnce(el, {…})`** — wspólna logika `Reveal` i rysowania (obserwator, „już widziane”, wyjścia awaryjne, sprzątanie klas). `el` pochodzi ze stanu (callback ref), więc hook rusza też, gdy element pojawi się później; element o rozmiarze 0 czeka na rozmiar; zmiana `id` zaczyna od nowa bez odmontowania. `animationend` bąbelkuje, dlatego liczy się tylko nazwa `endAnimation` na samym elemencie lub jego grupach (`endTarget`); zapasowe sprzątanie po 3,5 s (musi być dłuższe niż najdłuższa animacja). `onRun` rusza razem z animacją (dla ruchu w JS) i może zwrócić funkcję sprzątającą. Przy `minRatio` > 0 decyduje `intersectionRatio`, nie samo `isIntersecting`.
-- **Efekt otwarcia (`useStage.js`):** jeden na górze każdej zakładki poza Trasami i na ekranie wyboru, przy **każdym** otwarciu (nie raz na sesję), 1,3–1,8 s (logo 2 s).
+- **Efekt otwarcia (`useStage.js`):** jeden na górze każdej zakładki poza Trasami i na ekranie wyboru, przy **każdym** otwarciu (nie raz na sesję), 1,3–1,8 s (logo 2 s, Ekipa 4,3 s).
   - Rusza przy zamontowaniu, w `useLayoutEffect`. Zakładki są odmontowywane przy przełączaniu i renderowane po wczytaniu danych, więc odświeżenie, edycja i filtr go nie powtarzają. Nie nadawaj tym komponentom `key` zależnego od danych.
   - `element.animate()` z `fill: backwards`; CSS opisuje tylko stan końcowy. Elementy z tym samym `timing` są zsynchronizowane, a moment zdarzenia to ułamek drogi (`offset` / `at`), nie czas.
   - Rysunki mają stałą wysokość. Kropka i samolot są w nakładce HTML (`.stage-layer`), z `pointer-events: none`.
-  - `StageNumber`: prawdziwa wartość jest w DOM od początku (szerokość, czytnik ekranu), a doliczana to nakładka `aria-hidden` — jedyny wyjątek od „tylko `transform`, `opacity`, `clip-path`”.
+  - `StageNumber`: prawdziwa wartość jest w DOM od początku (szerokość, czytnik ekranu), a doliczana to nakładka `aria-hidden` — wyjątek od „tylko `transform`, `opacity`, `clip-path`”.
   - Tych elementów nie owijać w `Reveal`. Zmiana zakładki przewija stronę na górę (`changeTab` w `Dashboard`), żeby efekt był widoczny.
+  - `RideFishing` („Rowerołowienie”, Ekipa): zatwierdzony rysunek odtworzony 1:1 — nie zmieniaj ścieżek, czasów ani wzorów bez pytania. Wyjątek od pozostałych zasad: 4,3 s, `drawFrame(t)` zmienia atrybuty SVG w pętli rAF (`stage.run`, kończy się sama), kropka jest elementem SVG. JSX opisuje ostatnią klatkę (tak wygląda przy `prefers-reduced-motion`); zmieniając jedno, popraw drugie. Bez `id` w SVG, tylko refy. Dotknięcie, Enter i spacja odtwarzają od nowa. Zmiana liczby osób zmienia tylko napis.
   - `BackpackGauge`: rysunek 1:1 w px, bo `clip-path: path()` się nie skaluje; kształt `BODY` musi być taki sam jak w `.pack-body` w `App.css`. Pokazuje wybraną osobę; 100% tylko, gdy spakowane jest wszystko.
   - `PaidBar`: suma wydatków w zł; segmenty z `calculateMemberBreakdown().totalPaid` zawsze sumują się do całości (brakujący płatnik → „Inne”).
 - **Rysowanie profilu (`useDrawOnce`):** `ElevationProfile` (`drawId`, start przy 40% wykresu na ekranie) i miniatury w `Trasy` rysują się raz od startu do mety: `.draw-line` przez `clip-path: inset()`, potem `.draw-fill` (opacity). Nie `stroke-dashoffset`: miniatury mają `vector-effect: non-scaling-stroke`, a trasa B w porównaniu własne kreskowanie. Grupa `.draw-fill` musi być zawsze w SVG (także pusta), bo jej animacja kończy rysowanie. Osie, kursor i obsługa wskaźnika są poza animacją — przeciąganie działa od razu.

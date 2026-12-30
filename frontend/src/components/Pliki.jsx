@@ -1,7 +1,8 @@
 import { useState, useRef } from "react";
 import { LuPaperclip, LuFolderOpen, LuCamera, LuX } from "react-icons/lu";
 import AttachmentList from "./AttachmentList";
-import { getAvatarColor, initials } from "../lib/colors";
+import { useMemberColor } from "./MemberColors";
+import { initials } from "../lib/colors";
 import {
   ATTACHMENT_CATEGORIES, ACCEPT_FILES, MAX_ATTACHMENT_BYTES,
   hasAllowedExtension, formatSize, attachmentsForMember,
@@ -13,6 +14,7 @@ import PaperPlane from "./PaperPlane";
 const ALL = "all";   // „dla wszystkich” w formularzu i filtrze
 
 export default function Pliki({ projectId, members, attachments, onAddAttachment, onDeleteAttachment }) {
+  const colorOf = useMemberColor();
   const [owner, setOwner]             = useState(ALL);
   const [category, setCategory]       = useState("ticket");
   const [description, setDescription] = useState("");
@@ -94,7 +96,7 @@ export default function Pliki({ projectId, members, attachments, onAddAttachment
               <button key={m.id} type="button"
                 className={`chip ${owner === String(m.id) ? "active" : ""}`}
                 onClick={() => setOwner(String(m.id))}>
-                <span className="avatar avatar-sm" style={{ background: getAvatarColor(m.id) }}>{initials(m.name)}</span>
+                <span className="avatar avatar-sm" style={{ background: colorOf(m.id) }}>{initials(m.name)}</span>
                 {m.name}
               </button>
             ))}

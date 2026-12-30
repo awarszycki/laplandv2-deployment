@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { LuThumbsUp, LuCircleCheck, LuMessageSquare, LuSend, LuTrash2 } from "react-icons/lu";
 import ConfirmDialog from "./ConfirmDialog";
-import { getAvatarColor, initials } from "../lib/colors";
+import { useMemberColor } from "./MemberColors";
+import { initials } from "../lib/colors";
 import { loadCurrentMember, saveCurrentMember } from "../lib/identity";
 import { isSelected, voteCount } from "../lib/routes";
 import { dayLabel } from "./RouteBadges";
@@ -36,6 +37,7 @@ export function MemberPicker({ id, members, value, onChange }) {
 
 // Głos +1 i oznaczenie wariantu jako wybranego (jeden na dzień/etap)
 export function RouteDecision({ route, members, memberId, onVote, onSelect }) {
+  const colorOf = useMemberColor();
   const [busy, setBusy]   = useState(false);
   const [error, setError] = useState("");
   const [cheers, setCheers] = useState(0);   // potwierdzone głosy; zmiana odtwarza pierścień i podskok licznika
@@ -66,7 +68,7 @@ export function RouteDecision({ route, members, memberId, onVote, onSelect }) {
         </button>
         <div className="route-voters" aria-label="Głosy">
           {voters.map(m => (
-            <span key={m.id} className="avatar avatar-sm" title={m.name} style={{ background: getAvatarColor(m.id) }}>
+            <span key={m.id} className="avatar avatar-sm" title={m.name} style={{ background: colorOf(m.id) }}>
               {initials(m.name)}
             </span>
           ))}
@@ -88,6 +90,7 @@ export function RouteDecision({ route, members, memberId, onVote, onSelect }) {
 }
 
 export function RouteComments({ route, members, memberId, onAdd, onDelete }) {
+  const colorOf = useMemberColor();
   const [comments, setComments] = useState(null);
   const [body, setBody]         = useState("");
   const [error, setError]       = useState("");
@@ -148,7 +151,7 @@ export function RouteComments({ route, members, memberId, onAdd, onDelete }) {
             const name = nameOf(c.member_id);
             return (
               <li key={c.id} className="route-comment">
-                <span className="avatar avatar-sm" style={{ background: name ? getAvatarColor(c.member_id) : "var(--surface-3)" }}>
+                <span className="avatar avatar-sm" style={{ background: name ? colorOf(c.member_id) : "var(--surface-3)" }}>
                   {name ? initials(name) : "?"}
                 </span>
                 <div className="route-comment-main">

@@ -2,12 +2,13 @@ import { useRef, useState } from "react";
 // 1. Importujemy profesjonalne ikony z zestawu Lucide (lu)
 import { LuSwords, LuLayoutDashboard, LuPencil, LuTrash2 } from "react-icons/lu";
 
-import { getAvatarColor, initials } from "../lib/colors";
+import { useMemberColor } from "./MemberColors";
+import { initials } from "../lib/colors";
 import { formatAmount } from "../lib/format";
 import { attachmentsForMember } from "../lib/attachments";
 import AttachmentList from "./AttachmentList";
 import Reveal from "./Reveal";
-import TeamRope from "./TeamRope";
+import RideFishing from "./RideFishing";
 
 function getGearStats(gearForMember) {
   let total = 0, packed = 0;
@@ -19,6 +20,7 @@ function getGearStats(gearForMember) {
 }
 
 export default function Ekipa({ members, expenses, myGear, attachments, currentUser, onAddMember, onUpdateMember, onDeleteMember, onDeleteAttachment, header }) {
+  const colorOf = useMemberColor();
   const [newName, setNewName]         = useState("");
   const nameInput = useRef(null);
   const [filesOpenId, setFilesOpenId] = useState(null);   // uczestnik z rozwiniętą listą plików
@@ -54,7 +56,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:"16px" }}>
-      <TeamRope members={members} onAddFirst={() => nameInput.current?.focus()} />
+      <RideFishing count={members.length} onAddFirst={() => nameInput.current?.focus()} />
       {header}
 
       {/* Podsumowanie */}
@@ -92,7 +94,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
             const filesOpen = filesOpenId === m.id;
             return (
               <li key={m.id} className={`member-item${filesOpen ? " files-open" : ""}`}>
-                <div className="avatar avatar-lg" style={{ background: getAvatarColor(m.id) }}>
+                <div className="avatar avatar-lg" style={{ background: colorOf(m.id) }}>
                   {initials(m.name)}
                 </div>
                 <div className="member-info">

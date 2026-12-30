@@ -3,7 +3,8 @@ import useStage from "./useStage";
 import StageDot from "./StageDot";
 import StageNumber from "./StageNumber";
 import { calculateMemberBreakdown, EPSILON } from "../lib/finance";
-import { getAvatarColor, initials } from "../lib/colors";
+import { useMemberColor } from "./MemberColors";
+import { initials } from "../lib/colors";
 import { formatAmount } from "../lib/format";
 
 const TOP_PAYERS = 3;            // tylu płacących z imieniem mieści się w jednej linii na telefonie
@@ -17,6 +18,7 @@ const percent = share => {
 
 // Góra Finansów: suma wydatków (zawsze w zł: amount jest przeliczane przy zapisie) i kto ile zapłacił
 export default function PaidBar({ members, expenses }) {
+  const colorOf = useMemberColor();
   const number = useRef(null), bar = useRef(null), dot = useRef(null);
 
   const { total, parts } = useMemo(() => {
@@ -50,7 +52,7 @@ export default function PaidBar({ members, expenses }) {
       <div className="paid-bar" aria-hidden="true">
         <div ref={bar} className={`paid-segments${parts.length === 0 ? " empty" : ""}`}>
           {parts.map(p => (
-            <span key={p.id ?? "other"} style={{ flexGrow: p.amount / total, background: p.id == null ? "var(--line-strong)" : getAvatarColor(p.id) }}>
+            <span key={p.id ?? "other"} style={{ flexGrow: p.amount / total, background: p.id == null ? "var(--line-strong)" : colorOf(p.id) }}>
               {p.id != null && p.amount / total >= MIN_LABEL_SHARE && initials(p.name)}
             </span>
           ))}
