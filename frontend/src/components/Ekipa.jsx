@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 // 1. Importujemy profesjonalne ikony z zestawu Lucide (lu)
 import { LuSwords, LuLayoutDashboard, LuPencil, LuTrash2 } from "react-icons/lu";
 
@@ -7,6 +7,7 @@ import { formatAmount } from "../lib/format";
 import { attachmentsForMember } from "../lib/attachments";
 import AttachmentList from "./AttachmentList";
 import Reveal from "./Reveal";
+import TeamRope from "./TeamRope";
 
 function getGearStats(gearForMember) {
   let total = 0, packed = 0;
@@ -19,6 +20,7 @@ function getGearStats(gearForMember) {
 
 export default function Ekipa({ members, expenses, myGear, attachments, currentUser, onAddMember, onUpdateMember, onDeleteMember, onDeleteAttachment, header }) {
   const [newName, setNewName]         = useState("");
+  const nameInput = useRef(null);
   const [filesOpenId, setFilesOpenId] = useState(null);   // uczestnik z rozwiniętą listą plików
   const [editingId, setEditingId]     = useState(null);
   const [editingName, setEditingName] = useState("");
@@ -52,6 +54,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:"16px" }}>
+      <TeamRope members={members} onAddFirst={() => nameInput.current?.focus()} />
       {header}
 
       {/* Podsumowanie */}
@@ -61,10 +64,6 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
           <span><LuLayoutDashboard size={16} /></span> Podsumowanie wyprawy
         </div>
         <div className="stat-tiles">
-          <div className="stat-tile stat">
-            <div className="stat-label">Uczestnicy</div>
-            <div className="stat-value">{members.length}</div>
-          </div>
           <div className="stat-tile stat">
             <div className="stat-label">Wydatki</div>
             <div className="stat-value">{expenses.length}</div>
@@ -80,7 +79,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
       <Reveal id="ekipa-lista" order={2} className="card">
         {/* Zmieniono emoji ⚔️ na ikonę LuSwords */}
         <div className="card-title">
-          <span><LuSwords size={16} /></span> Ekipa ({members.length} os.)
+          <span><LuSwords size={16} /></span> Uczestnicy
         </div>
 
         <ul className="member-list">
@@ -165,7 +164,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
         <div className="add-form" style={{ marginTop:"16px" }}>
           <div className="add-form-title">Dodaj uczestnika</div>
           <div style={{ display:"flex", gap:"8px" }}>
-            <input type="text" placeholder="Imię lub ksywka..." value={newName}
+            <input ref={nameInput} type="text" placeholder="Imię lub ksywka..." value={newName}
               onChange={e => setNewName(e.target.value)}
               onKeyDown={e => e.key === "Enter" && addMember()}
               style={{ flex:1 }} />

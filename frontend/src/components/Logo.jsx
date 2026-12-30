@@ -1,4 +1,4 @@
-// Logo Lapplannera: profil wysokości z punktem na szczycie.
+// Logo Lapplannera: profil wysokości z punktem na szczycie. Duża, animowana wersja: LogoHero.jsx.
 // Obwódka kropki = kolor tła pod znakiem (--logo-bg, domyślnie tło strony).
 export function LogoMark({ size = 40, ...props }) {
   return (
@@ -9,15 +9,14 @@ export function LogoMark({ size = 40, ...props }) {
   );
 }
 
-// Znak + słowo: `inline` w jednym wierszu (nagłówek), inaczej w pionie z opcjonalnym hasłem (wybór wyprawy)
-export default function Logo({ size, inline = false, tagline = false }) {
+// Znak + słowo: `inline` w jednym wierszu (nagłówek), inaczej w pionie
+export default function Logo({ size, inline = false }) {
   return (
     <div className="logo">
       <div className={`logo-lockup${inline ? " inline" : ""}`} role="img" aria-label="Lapplanner">
         <LogoMark size={size} aria-hidden="true" />
         <span className="logo-word" aria-hidden="true">Lapplanner</span>
       </div>
-      {tagline && <div className="logo-tagline">Plan · Trasa · Ekipa</div>}
     </div>
   );
 }

@@ -361,6 +361,13 @@ export default function Dashboard({ project, onBack }) {
     setRoutes(prev => prev.map(r => r.id === routeId ? { ...r, comment_count: Math.max(0, r.comment_count - 1) } : r));
   }, []);
 
+  // Podsumowanie z animacją (useStage) jest na górze zakładki — bez tego grałoby poza ekranem
+  const changeTab = useCallback((id) => {
+    if (id === tab) return;
+    setTab(id);
+    window.scrollTo({ top: 0 });
+  }, [tab]);
+
   const openRoute = useCallback((id) => {
     setOpenRouteId(id);
     setTab("trasy");
@@ -391,7 +398,7 @@ export default function Dashboard({ project, onBack }) {
           <nav className="tab-nav desktop-only">
             {TABS.map(t => (
               <button key={t.id} className={`tab-btn ${tab === t.id ? "active" : ""}`}
-                onClick={() => setTab(t.id)}>
+                onClick={() => changeTab(t.id)}>
                 {t.label}
               </button>
             ))}
@@ -484,7 +491,7 @@ export default function Dashboard({ project, onBack }) {
       <nav className="mobile-bottom-nav">
         {TABS.map(t => (
           <button key={t.id} className={`mobile-nav-btn ${tab === t.id ? "active" : ""}`}
-            onClick={() => setTab(t.id)}>
+            onClick={() => changeTab(t.id)}>
             <span className="mobile-nav-icon">{t.icon}</span>
             <span className="mobile-nav-label">{t.label}</span>
           </button>

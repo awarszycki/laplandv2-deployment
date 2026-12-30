@@ -6,6 +6,7 @@ import { calculateBalances, calculateTransfers } from "../lib/finance";
 import { formatAmount } from "../lib/format";
 import { getAvatarColor, initials } from "../lib/colors";
 import Reveal from "./Reveal";
+import PaidBar from "./PaidBar";
 import { FreshSweep } from "./LightSweep";
 
 const EUR_TO_PLN = 4.35;
@@ -116,6 +117,8 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+
+      <PaidBar members={members} expenses={expenses} />
 
       {/* === BILANS === */}
       <Reveal id="finanse-bilans" className="card">
