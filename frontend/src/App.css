@@ -47,7 +47,7 @@
 
   /* Logo */
   --logo-dot:      var(--highlight);   /* punkt na szczycie */
-  --logo-bg:       var(--bg);    /* tło pod znakiem = obwódka punktu */
+  --logo-line:     var(--text-on-fill);
 
   /* Przycisk powrotu z kompasem: na gradiencie nagłówka i na --nav */
   --compass-line:  rgba(255,255,255,0.55);
@@ -158,11 +158,11 @@ html, body, #root {
 /* ══════════════════════════════════════════
    LOGO (Logo.jsx) — ikony w public/ generuje `npm run icons` z tych samych tokenów
 ══════════════════════════════════════════ */
-.logo-mark { display: block; flex-shrink: 0; }
-.logo-mark path   { fill: var(--text); }
-.logo-mark circle { fill: var(--logo-dot); stroke: var(--logo-bg); }
+.logo-solid { fill: var(--logo-line); }
+.logo-line  { fill: none; stroke: var(--logo-line); stroke-linejoin: round; stroke-linecap: round; }
+.logo-dot   { fill: var(--logo-dot); }
+.logo-ring  { fill: none; stroke: var(--logo-dot); }
 
-.logo-lockup { display: flex; flex-direction: column; align-items: center; }
 .logo-word {
   font-family: var(--font-display);
   font-size: clamp(40px, 11vw, 72px);
@@ -173,9 +173,10 @@ html, body, #root {
   color: var(--text);
   text-transform: uppercase;
 }
-/* Wersja pozioma (nagłówek) */
-.logo-lockup.inline { flex-direction: row; gap: 10px; }
-.logo-lockup.inline .logo-word { font-family: var(--font-heading); font-size: 19px; letter-spacing: 0.04em; margin-right: 0; }
+/* Nagłówek: znak i słowo w jednym wierszu */
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-mark { display: block; flex-shrink: 0; }
+.logo .logo-word { font-family: var(--font-heading); font-size: 19px; letter-spacing: 0.04em; margin-right: 0; }
 .logo-tagline {
   margin-top: 10px;
   font-family: var(--font-display);
@@ -208,7 +209,6 @@ html, body, #root {
   border: none; cursor: pointer;
   background: linear-gradient(90deg, var(--brand-1) 0%, var(--brand-2) 76%, var(--brand-3) 100%);
   clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
-  --logo-bg: var(--brand-1);
 }
 .header-logo:focus-visible { outline: 2px solid var(--text-on-fill); outline-offset: -6px; }
 
@@ -1212,11 +1212,7 @@ input.name-input {
 .stage-layer { position: absolute; inset: 0; pointer-events: none; }
 .stage-dot {
   position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
-  background: var(--highlight); box-shadow: 0 0 0 3px var(--dot-ring, var(--surface-1));
-}
-.stage-flare {
-  position: absolute; inset: -4px; border-radius: 50%; opacity: 0;
-  background: radial-gradient(circle, var(--highlight-soft) 0%, var(--highlight) 38%, transparent 70%);
+  background: var(--highlight); box-shadow: 0 0 0 3px var(--surface-1);
 }
 .stage-number { position: relative; display: inline-block; }
 .stage-number-run { position: absolute; right: 0; top: 0; }
@@ -1228,12 +1224,8 @@ input.name-input {
   padding: 0; border: none; background: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.logo-hero-mark { position: relative; display: block; width: 240px; height: 172.5px; margin-bottom: 14px; --dot-ring: var(--logo-bg); }
-.logo-hero-mark > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.logo-hero-fill { fill: var(--text); }
-.logo-hero-ridge { opacity: 0; }
-.logo-hero-ridge path { fill: none; stroke: var(--text); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
-.logo-hero-mark .stage-dot { width: 32px; height: 32px; margin: -16px 0 0 -16px; box-shadow: 0 0 0 6px var(--logo-bg); }
+/* overflow: kropka na starcie i rozbłysk wychodzą poza kadr */
+.logo-hero-mark { display: block; width: 230px; height: auto; aspect-ratio: 3 / 2; margin-bottom: 14px; overflow: visible; }
 .logo-hero .logo-word > span { display: inline-block; }
 
 /* Karta z rysunkiem, który odtwarza dotknięcie (RideFishing.jsx, GpxMap.jsx, FerryTicket.jsx) */

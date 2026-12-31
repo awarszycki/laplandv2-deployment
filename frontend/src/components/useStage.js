@@ -43,7 +43,6 @@ export default function useStage(play, { auto = true } = {}) {
 function createStage(root) {
   const css = getComputedStyle(root);
   const ease = css.getPropertyValue("--ease-in-out").trim();
-  const easeOut = css.getPropertyValue("--ease-out-soft").trim();
   const stops = [];
 
   function animate(node, frames, timing) {
@@ -54,7 +53,6 @@ function createStage(root) {
   }
 
   return {
-    easeOut,
     animate,
     stop() { stops.splice(0).forEach(stop => stop()); },
 
@@ -67,15 +65,6 @@ function createStage(root) {
     // Kropka na czole linii (klatki: lib/motion.js rideFrames)
     ride(node, { pts, end = pts.length - 1, width, height, from, to }, timing) {
       animate(node, rideFrames(pts, end, width, height, from, to), timing);
-    },
-
-    // Jeden rozbłysk (.stage-flare, w stanie bazowym niewidoczny)
-    flare(node, delay) {
-      animate(node, [
-        { opacity: 0, transform: "scale(0.4)" },
-        { opacity: 1, transform: "scale(1.4)", offset: 0.25 },
-        { opacity: 0, transform: "scale(3.4)" },
-      ], { duration: 620, delay, easing: easeOut });
     },
 
     // Własna animacja klatka po klatce: draw(t) dla t od 0 do `duration` ms, potem pętla się kończy.

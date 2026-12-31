@@ -37,7 +37,7 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
     ├── .env.local            # tylko lokalnie, w .gitignore: VITE_MAPY_API_KEY=… (opcjonalnie)
     ├── vite.config.js
     ├── index.html
-    ├── scripts/generate-icons.mjs  # `npm run icons`: ikony w public/ z SVG i tokenów App.css
+    ├── scripts/generate-icons.mjs  # `npm run icons`: ikony w public/ z lib/logo.js i tokenów App.css
     ├── public/               # favicon.svg/.ico, apple-touch-icon, icon-*.png (generowane), manifest.webmanifest (ręcznie)
     └── src/
         ├── main.jsx, App.jsx, App.css
@@ -50,14 +50,15 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         │   ├── profile.js        # profil do rysowania: wygładzanie, skala osi Y, nachylenie i jego kolory — bez Reacta
         │   ├── mapTiles.js       # warstwy Mapy.com / OpenTopoMap, atrybucja, sprawdzenie klucza
         │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
+        │   ├── logo.js           # kształty znaku: wersja szczegółowa, prosta i mini (Logo, LogoHero, ikony) — bez Reacta
         │   ├── motion.js         # ruch: prefersReducedMotion(), pamięć „już widziane” (hasSeen/markSeen), rideFrames (przejazd po linii) — bez Reacta
         │   └── colors.js         # kolory avatarów (tokeny --c-1…--c-8 w App.css): memberColors dla osób, getAvatarColor dla wypraw
         └── components/
-            ├── Logo.jsx          # logo (inline SVG) w nagłówku: znak + słowo
+            ├── Logo.jsx          # logo (inline SVG) w nagłówku: znak w wersji prostej + słowo, statyczne
             ├── LogoHero.jsx      # duże logo z animacją na ekranie wyboru wypraw (dotknięcie powtarza)
-            ├── useStage.js       # hook: efekt otwarcia ekranu przy każdym otwarciu (draw, ride, flare, count, run)
+            ├── useStage.js       # hook: efekt otwarcia ekranu przy każdym otwarciu (draw, ride, count, run)
             ├── MemberColors.jsx  # kontekst z kolorami osób wyprawy: hook useMemberColor()
-            ├── StageDot.jsx, StageNumber.jsx    # kropka z rozbłyskiem; liczba, która się dolicza
+            ├── StageDot.jsx, StageNumber.jsx    # kropka na pasku; liczba, która się dolicza
             ├── RideFishing.jsx, PaidBar.jsx, BackpackGauge.jsx, FerryTicket.jsx, GpxMap.jsx  # góra Ekipy / Finansów / Ekwipunku / Plików / Tras
             ├── CompassButton.jsx # „Wyprawy” w nagłówku: powrót do listy, kompas z igłą
             ├── FitValue.jsx      # liczba z jednostką w jednej linii; za długą zmniejsza, nie ucina
@@ -161,7 +162,7 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **`<Reveal id="…" order={n} className="card">`** zastępuje `<div className="card">` głównych kart zakładek: karta wjeżdża raz (opacity + przesunięcie z dołu), gdy pojawi się na ekranie; `order` daje opóźnienie `n × --stagger`. Pamięć „już widziane” jest w module (`lib/motion.js`), w zakresie wyprawy (`RevealScopeProvider` w `Dashboard`) — wejście nie powtarza się przy zmianie zakładki ani po odświeżeniu danych (po przeładowaniu strony tak).
 - **Treść nie zależy od animacji:** stan bazowy w CSS = stan końcowy. JS dodaje `.reveal-wait` (tylko `opacity: 0`) przed malowaniem wyłącznie, gdy jest IntersectionObserver, nie ma `prefers-reduced-motion` i karta nie była widziana. Obserwator: `threshold: 0`, `rootMargin: 0px 0px -48px 0px` — karta odsłania się, gdy tylko jej górna krawędź wejdzie na ekran (także karta wyższa niż ekran); 48 px to mniej niż dolny odstęp `.app-main` (50–84 px), więc ostatnia karta na stronie też się odsłoni. Jeśli obserwator nie wywoła callbacku w 1,2 s (żadnego, także `isIntersecting = false`), karta pokazuje się bez animacji. `markSeen` przy odsłonięciu, nie przy montowaniu (StrictMode). Po `animationend` klasy znikają — na karcie nie zostaje `transform` (psułby `position: fixed` dialogów).
 - **`useEnterOnce(el, {…})`** — wspólna logika `Reveal` i rysowania (obserwator, „już widziane”, wyjścia awaryjne, sprzątanie klas). `el` pochodzi ze stanu (callback ref), więc hook rusza też, gdy element pojawi się później; element o rozmiarze 0 czeka na rozmiar; zmiana `id` zaczyna od nowa bez odmontowania. `animationend` bąbelkuje, dlatego liczy się tylko nazwa `endAnimation` na samym elemencie lub jego grupach (`endTarget`); zapasowe sprzątanie po 3,5 s (musi być dłuższe niż najdłuższa animacja). `onRun` rusza razem z animacją (dla ruchu w JS) i może zwrócić funkcję sprzątającą. Przy `minRatio` > 0 decyduje `intersectionRatio`, nie samo `isIntersecting`.
-- **Efekt otwarcia (`useStage.js`):** jeden na górze każdej zakładki i na ekranie wyboru, przy **każdym** otwarciu (nie raz na sesję), 1,3–1,8 s (logo 2 s, Ekipa 4,3 s, Pliki i Trasy 3,9 s).
+- **Efekt otwarcia (`useStage.js`):** jeden na górze każdej zakładki i na ekranie wyboru, przy **każdym** otwarciu (nie raz na sesję), 1,3–1,8 s (logo 2,3 s, Ekipa 4,3 s, Pliki i Trasy 3,9 s).
   - Rusza przy zamontowaniu, w `useLayoutEffect`. Zakładki są odmontowywane przy przełączaniu i renderowane po wczytaniu danych, więc odświeżenie, edycja i filtr go nie powtarzają. Nie nadawaj tym komponentom `key` zależnego od danych.
   - `element.animate()` z `fill: backwards`; CSS opisuje tylko stan końcowy. Elementy z tym samym `timing` są zsynchronizowane, a moment zdarzenia to ułamek drogi (`offset` / `at`), nie czas.
   - Rysunki mają stałą wysokość. Kropka jest w nakładce HTML (`.stage-layer`), z `pointer-events: none`.
@@ -169,6 +170,7 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
   - Tych elementów nie owijać w `Reveal`. Zmiana zakładki przewija stronę na górę (`changeTab` w `Dashboard`), żeby efekt był widoczny.
   - `RideFishing` („Rowerołowienie”, Ekipa): zatwierdzony rysunek odtworzony 1:1 — nie zmieniaj ścieżek, czasów ani wzorów bez pytania. Wyjątek od pozostałych zasad: 4,3 s, `drawFrame(t)` zmienia atrybuty SVG w pętli rAF (`stage.run`, kończy się sama), kropka jest elementem SVG. JSX opisuje ostatnią klatkę (tak wygląda przy `prefers-reduced-motion`); zmieniając jedno, popraw drugie. Bez `id` w SVG, tylko refy. Dotknięcie, Enter i spacja odtwarzają od nowa. Zmiana liczby osób zmienia tylko napis.
   - `GpxMap` (plik GPX → mapa, góra listy w Trasach) i `FerryTicket` (bilet → prom, Pliki): te same zasady co `RideFishing` (zatwierdzony rysunek 1:1, `drawFrame(t)`, JSX = ostatnia klatka), 3,9 s. Jedyny `id` to `clipPath` z `useId()` w `GpxMap`. Dodanie pliku lub trasy zmienia tylko napisy. Świadome odstępstwa od wzorców: w `GpxMap` wiersze znikają całkiem, a punkty mają promień 3; w `FerryTicket` bulaje ruszają od dziobu. Wspólne: style `.art-*`, wzory `K`, `E`, `B`, `mix` w `lib/motion.js`.
+  - `LogoHero` (ekran wyboru): te same zasady co `RideFishing` (zatwierdzony rysunek 1:1, `drawFrame(t)`, JSX = ostatnia klatka), 2,3 s; `clipPath` z `useId()`. Hasło pod nazwą nie jest częścią wzorca. SVG ma `overflow: visible`, bo kropka na starcie i rozbłysk wychodzą poza kadr (we wzorcu były ucięte).
   - Trasy: `GpxMap` jest tylko na liście (liczy trasy główne, bez wersji) i ma pusty stan zakładki. Powrót ze szczegółów to nie otwarcie: `useStage(…, { auto: false })` nie odtwarza, a `Trasy` przywraca przewinięcie listy (`returning`, `listScroll`).
   - `CompassButton` (nagłówek): igła waha się 2,6 s po wejściu w wyprawę i na `pointerdown`; zmiana zakładki nie odmontowuje nagłówka, więc jej nie rusza. Przejście do listy jest na `click` i nie czeka na animację.
   - `BackpackGauge`: rysunek 1:1 w px, bo `clip-path: path()` się nie skaluje; kształt `BODY` musi być taki sam jak w `.pack-body` w `App.css`. Pokazuje wybraną osobę; 100% tylko, gdy spakowane jest wszystko.
@@ -184,8 +186,9 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 
 ### Logo i ikony
 
-- Znak „Profil wysokości” (`Logo.jsx`): kolory z tokenów `App.css` — profil `--text`, kropka `--logo-dot` (= `--highlight`), obwódka kropki `--logo-bg` (= tło, na którym stoi znak). `inline` = znak i słowo w jednym wierszu (nagłówek). Na ekranie wyboru jest `LogoHero.jsx` z tą samą granią — zmianę kształtu wprowadź w obu plikach.
-- Ikony w `frontend/public/` generuje `cd frontend && npm run icons` (`@resvg/resvg-js`, tylko dev) — **nie edytuj ich ręcznie**; uruchom po zmianie znaku lub tokenów `--bg`, `--text`, `--highlight` i zacommituj wynik. Favicon ma większą kropkę (czytelność w 16 px), `apple-touch-icon` pełne tło (iOS sam zaokrągla), `icon-maskable-512` margines na przycięcie w Androidzie.
+- Znak: świerk, góry i namiot jedną linią, kropka nad szczytem. **Kształty tylko w `lib/logo.js`**, w trzech wersjach: szczegółowa (`LogoHero`, ikony 512, 192 i maskable), prosta (`Logo.jsx` w nagłówku, ikona 180), mini — same góry i kropka (favicon). Tło znaku przezroczyste; kolory: `--logo-line` (= `--text-on-fill`, biel) i `--logo-dot` (= `--highlight`).
+- Ikony w `frontend/public/` generuje `cd frontend && npm run icons` (`@resvg/resvg-js`, tylko dev) — **nie edytuj ich ręcznie**; uruchom po zmianie `lib/logo.js` lub tokenów `--bg`, `--text-on-fill`, `--highlight` i zacommituj wynik. Znak jest wyśrodkowany po obrysie i zajmuje 80% szerokości; favicon 89% (w 16 px linia musi mieć ok. 1 px); `icon-maskable-512` 67%, żeby cały znak mieścił się w kole o średnicy 80%. `apple-touch-icon` ma pełne tło bez zaokrągleń (iOS sam zaokrągla).
+- **Wersja w adresie:** ikony i manifest mają `?v=2` w `index.html` i `manifest.webmanifest`. Po zmianie ikon podnieś numer w obu plikach, inaczej przeglądarki pokażą stare.
 - `manifest.webmanifest`: `theme_color` = `--brand-1` (tak samo jak `<meta name="theme-color">`), `background_color` = `--bg` — przy zmianie tokenów popraw ręcznie. Link w `index.html` musi mieć `crossorigin="use-credentials"`, inaczej Basic Auth zwraca 401. `display: browser` — skrót otwiera się w zwykłej przeglądarce.
 
 ## Uruchomienie lokalne
