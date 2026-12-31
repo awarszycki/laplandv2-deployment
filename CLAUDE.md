@@ -59,6 +59,7 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
             ├── MemberColors.jsx  # kontekst z kolorami osób wyprawy: hook useMemberColor()
             ├── StageDot.jsx, StageNumber.jsx    # kropka z rozbłyskiem; liczba, która się dolicza
             ├── RideFishing.jsx, PaidBar.jsx, BackpackGauge.jsx, PaperPlane.jsx  # góra Ekipy / Finansów / Ekwipunku / Plików
+            ├── FitValue.jsx      # liczba z jednostką w jednej linii; za długą zmniejsza, nie ucina
             ├── Reveal.jsx        # jednorazowe wejście karty; RevealScopeProvider w Dashboard
             ├── useEnterOnce.js   # hook: jednorazowa animacja po wjeździe w ekran (Reveal) + useDrawOnce (rysowanie profilu)
             ├── LightSweep.jsx    # jednorazowy przebieg światła; FreshSweep — przez nowo dodaną pozycję
@@ -147,7 +148,8 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **Kolory:** `--highlight` (pomarańczowy: aktywna zakładka, główny przycisk, wyróżnienia, „Łącznie”) zawsze z ciemnym tekstem `--text-on-badge`; `--accent` (niebieski) **tylko dla linków** (wyjątek: ryba w `RideFishing`); aktywny chip — białe wypełnienie. Gradient marki `--brand-1…3`: biały tekst na `--brand-3` nie spełnia kontrastu, dlatego nagłówek na telefonie kończy się `--brand-3-deep`.
 - **Kontrast:** tekst drugorzędny ≥ 7:1, pozostały ≥ 4,5:1 — sprawdź przy zmianie tokenów.
 - **Kolory osób:** zawsze przez `useMemberColor()` (`MemberColors.jsx`), nie `getAvatarColor(id)`. `memberColors()` przydziela je po rosnącym id: bez powtórzeń do 8 osób, dodanie osoby nie zmienia pozostałych, usunięcie może zmienić kolor osobie, która trafiła na zajęty.
-- **Skośne krawędzie** (`clip-path`): blok logo, `.badge`, `.stat-tile` (krawędź kafelka to tło + `::before`, bo `clip-path` ucina obramowanie; kolor wnętrza przez `--tile`).
+- **Skośne krawędzie** (`clip-path`): blok logo, `.badge`, `.stat-tile` (krawędź kafelka to tło + `::before`, bo `clip-path` ucina obramowanie; kolor wnętrza przez `--tile`). Prawy odstęp kafelka musi być większy niż skos (14 px), żeby tekst nie wszedł pod krawędź.
+- **Liczby w kafelkach** przez `<FitValue className="total">` zamiast `<div className="stat-value total">`: zmniejsza czcionkę, gdy liczba z jednostką się nie mieści (bez zawijania i wielokropka). Potrzebuje kolumny o znanej szerokości (`minmax(0, 1fr)`, nie `auto`). Podsumowanie w Ekipie na telefonie: „Wydatki” wąskie, „Łącznie” bierze resztę (`.trip-summary`).
 - **Tytuł wyprawy** (`.trip-title` w `Dashboard.jsx`): duży w Ekipie, jedna linia w pozostałych zakładkach.
 - **Kwoty i kilogramy** przez `formatAmount` z `lib/format.js`.
 

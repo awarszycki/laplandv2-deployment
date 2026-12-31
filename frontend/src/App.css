@@ -330,6 +330,7 @@ html, body, #root {
 @media (max-width: 520px) {
   .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-tiles .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .stat-tiles.trip-summary { grid-template-columns: auto minmax(0, 1fr); }   /* kwota bierze resztę wiersza */
 }
 .stat-tile {
   /* clip-path ucina też obramowanie, więc krawędź to tło, a wnętrze rysuje ::before */

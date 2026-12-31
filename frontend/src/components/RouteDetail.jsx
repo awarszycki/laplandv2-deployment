@@ -3,6 +3,7 @@ import {
   LuChevronLeft, LuDownload, LuPencil, LuTrash2, LuMountain, LuGitBranch, LuGitCompareArrows,
   LuThumbsUp, LuCircleCheck, LuUsers,
 } from "react-icons/lu";
+import FitValue from "./FitValue";
 import RouteMap from "./RouteMap";
 import ElevationProfile from "./ElevationProfile";
 import ConfirmDialog from "./ConfirmDialog";
@@ -27,7 +28,7 @@ function Stat({ label, value, sub }) {
   return (
     <div className="stat-tile">
       <div className="stat-label">{label}</div>
-      <div className="stat-value sm">{withUnits(value)}</div>
+      <FitValue className="sm">{withUnits(value)}</FitValue>
       {sub && <div className="route-stat-sub">{sub}</div>}
     </div>
   );

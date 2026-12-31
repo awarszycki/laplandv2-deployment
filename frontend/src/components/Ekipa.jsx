@@ -7,6 +7,7 @@ import { initials } from "../lib/colors";
 import { formatAmount } from "../lib/format";
 import { attachmentsForMember } from "../lib/attachments";
 import AttachmentList from "./AttachmentList";
+import FitValue from "./FitValue";
 import Reveal from "./Reveal";
 import RideFishing from "./RideFishing";
 
@@ -65,14 +66,14 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
         <div className="card-title">
           <span><LuLayoutDashboard size={16} /></span> Podsumowanie wyprawy
         </div>
-        <div className="stat-tiles">
+        <div className="stat-tiles trip-summary">
           <div className="stat-tile stat">
             <div className="stat-label">Wydatki</div>
             <div className="stat-value">{expenses.length}</div>
           </div>
           <div className="stat-tile stat">
             <div className="stat-label">Łącznie</div>
-            <div className="stat-value total">{formatAmount(totalSpent)}<span className="stat-unit">zł</span></div>
+            <FitValue className="total">{formatAmount(totalSpent)}<span className="stat-unit">zł</span></FitValue>
           </div>
         </div>
       </Reveal>
@@ -131,7 +132,7 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
                 <div className="stat-row">
                   <div className="stat">
                     <div className="stat-label">Zapłacił(a)</div>
-                    <div className="stat-value sm">{formatAmount(paid)}<span className="stat-unit">zł</span></div>
+                    <FitValue className="sm">{formatAmount(paid)}<span className="stat-unit">zł</span></FitValue>
                   </div>
                   <div className="stat">
                     <div className="stat-label">Ekwipunek</div>
