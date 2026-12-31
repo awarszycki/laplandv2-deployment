@@ -10,12 +10,15 @@ import { prefersReducedMotion, rideFrames } from "../lib/motion";
 //   w czasie opóźnienia; po zakończeniu na elemencie nic nie zostaje.
 // - prefers-reduced-motion albo brak element.animate: od razu stan końcowy.
 //
+// auto: false — bez startu przy zamontowaniu (powrót do ekranu, który już grał); replay działa nadal.
+//
 // const [ref, replay] = useStage(stage => { stage.draw(…); stage.ride(…); });
-export default function useStage(play) {
+export default function useStage(play, { auto = true } = {}) {
   const ref = useRef(null);
   const playRef = useRef(play);
   playRef.current = play;
   const stopRef = useRef(null);
+  const autoRef = useRef(auto);   // liczy się wartość z chwili zamontowania
 
   const start = useCallback(() => {
     stopRef.current?.();
@@ -28,7 +31,7 @@ export default function useStage(play) {
   }, []);
 
   useLayoutEffect(() => {
-    start();
+    if (autoRef.current) start();
     return () => { stopRef.current?.(); stopRef.current = null; };
   }, [start]);
 

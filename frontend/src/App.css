@@ -53,9 +53,12 @@
   --compass-line:  rgba(255,255,255,0.55);
   --compass-bg:    rgba(7,11,20,0.35);
 
-  /* Rysunek „Rowerołowienie” (Ekipa) */
-  --ride-line:     #eaf0fa;   /* rower, wędka, brzeg */
+  /* Rysunki „Rowerołowienie” (Ekipa) i GPX → mapa (Trasy) */
+  --ride-line:     #eaf0fa;   /* rower, wędka, brzeg; obrys kartki i mapy */
   --ride-thread:   #c6d0e2;   /* żyłka, podpis karty */
+  --art-paper:     #1b2740;   /* wypełnienie mapy */
+  --art-detail:    #8fa6cc;   /* wiersze w pliku */
+  --map-contour:   #3f639c;   /* poziomice */
 
   /* Stany */
   --success:       #4ade80;
@@ -1230,16 +1233,28 @@ input.name-input {
 .logo-hero-mark .stage-dot { width: 32px; height: 32px; margin: -16px 0 0 -16px; box-shadow: 0 0 0 6px var(--logo-bg); }
 .logo-hero .logo-word > span { display: inline-block; }
 
-/* Ekipa: „Rowerołowienie” (RideFishing.jsx) */
-.ride-card { padding: 0; overflow: hidden; }
-.ride-top { display: flex; justify-content: space-between; padding: 12px 16px 0; color: var(--ride-thread); font-size: 13px; }
-.ride-top b { color: var(--text-on-fill); font-weight: 600; }
-.ride-art {
+/* Karta z rysunkiem, który odtwarza dotknięcie (RideFishing.jsx, GpxMap.jsx) */
+.art-card { padding: 0; overflow: hidden; }
+.art-top { display: flex; justify-content: space-between; padding: 12px 16px 0; color: var(--ride-thread); font-size: 13px; }
+.art-top b { color: var(--text-on-fill); font-weight: 600; }
+.art-button {
   display: block; width: 100%; max-width: 520px; margin: 0 auto; padding: 0;
-  border: none; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  border: none; background: none; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.ride-art:focus-visible { outline-offset: -4px; }   /* karta ma overflow: hidden */
-.ride-art svg { display: block; width: 100%; height: auto; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.art-button:focus-visible { outline-offset: -4px; }   /* karta ma overflow: hidden */
+.art-button svg { display: block; width: 100%; height: auto; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.art-info { padding: 0 16px 14px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text); }
+.art-info > div + .btn { margin-top: 10px; }
+/* Kolory rysunków */
+.art-line { stroke: var(--ride-line); }
+.art-detail { stroke: var(--art-detail); }
+.art-accent { stroke: var(--highlight); }
+.art-paper { fill: var(--art-paper); }
+.art-print { fill: var(--ride-line); }
+.art-marker { fill: var(--highlight); stroke: var(--surface-1); }
+.art-halo { fill: var(--highlight); }
+
+/* Ekipa: „Rowerołowienie” (RideFishing.jsx) */
 .ride-hills { stroke: var(--line); }
 .ride-water { stroke: var(--brand-3); }
 .ride-line { stroke: var(--ride-line); }
@@ -1301,6 +1316,11 @@ input.name-input {
 .pack-pct.muted { color: var(--text-faint); }
 .pack.done .pack-pct, .pack.done .pack-pct-sign { color: var(--success); }
 .pack-count { font-size: 15px; color: var(--text-dim); }
+
+/* Trasy: plik GPX zamienia się w mapę (GpxMap.jsx) */
+.gpx-contours { stroke: var(--map-contour); }
+.gpx-points { fill: var(--ride-line); }
+.gpx-hole { fill: var(--surface-1); }
 
 /* Pliki: papierowy samolot */
 .flight { display: flex; align-items: center; gap: 18px; }
