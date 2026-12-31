@@ -8,6 +8,7 @@ import {
   LuHandshake, LuPackageOpen,
   LuPencil, LuCheck, LuX,
 } from "react-icons/lu";
+import FitValue from "./FitValue";
 import Reveal from "./Reveal";
 import BackpackGauge from "./BackpackGauge";
 
@@ -199,24 +200,24 @@ export default function Ekwipunek({
         <div className="stat-row">
           <div className="stat">
             <div className="stat-label">Osobisty</div>
-            <div className={`stat-value${personalWeightG > 0 ? "" : " muted"}`}>
+            <FitValue className={`${personalWeightG > 0 ? "" : " muted"}`}>
               {gToKg(personalWeightG)}<span className="stat-unit">kg</span>
-            </div>
+            </FitValue>
           </div>
           <div className="stat">
             <div className="stat-label">Wspólny</div>
-            <div className={`stat-value${sharedWeightG > 0 ? "" : " muted"}`}>
+            <FitValue className={`${sharedWeightG > 0 ? "" : " muted"}`}>
               {gToKg(sharedWeightG)}<span className="stat-unit">kg</span>
-            </div>
+            </FitValue>
           </div>
           <div className="stat">
             <div className="stat-label">
               Łącznie
               {totalWeightG > 15000 && <span className="badge badge-warning">&gt; 15 kg</span>}
             </div>
-            <div className={`stat-value${totalWeightG > 15000 ? " warn" : totalWeightG > 0 ? "" : " muted"}`}>
+            <FitValue className={`${totalWeightG > 15000 ? " warn" : totalWeightG > 0 ? "" : " muted"}`}>
               {gToKg(totalWeightG)}<span className="stat-unit">kg</span>
-            </div>
+            </FitValue>
           </div>
         </div>
       </div>

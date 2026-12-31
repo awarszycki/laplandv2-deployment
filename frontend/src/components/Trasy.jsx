@@ -1,8 +1,9 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { LuRoute, LuPlus, LuArrowUp, LuClock, LuGitBranch, LuThumbsUp, LuMessageSquare, LuCircleCheck } from "react-icons/lu";
 import RouteDetail from "./RouteDetail";
 import RouteCompare from "./RouteCompare";
 import RouteForm from "./RouteForm";
+import GpxMap from "./GpxMap";
 import { KindBadge, dayLabel } from "./RouteBadges";
 import {
   ROUTE_KINDS, estimateMinutes, formatDistance, formatDuration, formatMeters, versionsLabel,
@@ -106,10 +107,13 @@ export default function Trasy({
   projectId, members, routes, onAddRoute, onPatchRoute, onDeleteRoute,
   onVoteRoute, onSelectRoute, onAddComment, onDeleteComment, openRouteId, onRouteOpened,
 }) {
-  const [view, setView]           = useState(null);   // null = lista; { type, … }
+  // null = lista; { type, … }. Trasa z Ekipy otwiera się od razu, bez mignięcia listy
+  const [view, setView]           = useState(() => (openRouteId == null ? null : { type: "detail", id: openRouteId }));
   const [showForm, setShowForm]   = useState(false);
   const [filterKind, setFilterKind] = useState(null);
   const [filterDay, setFilterDay]   = useState(null);
+  const returning  = useRef(openRouteId != null);   // lista pokaże się jako powrót: bez animacji, w tym samym miejscu
+  const listScroll = useRef(0);
 
   // Otwarcie trasy z karty „Wybrane trasy” w Ekipie
   useEffect(() => {
@@ -139,9 +143,18 @@ export default function Trasy({
   const byId = id => routes.find(r => r.id === id);
 
   function go(next) {
+    if (next) {
+      if (!view) listScroll.current = window.scrollY;
+      returning.current = true;
+      window.scrollTo({ top: 0 });
+    }
     setView(next);
-    window.scrollTo({ top: 0 });
   }
+
+  // Powrót do listy: przewinięcie dopiero, gdy lista jest w DOM, przed malowaniem
+  useLayoutEffect(() => {
+    if (!view && returning.current) window.scrollTo({ top: listScroll.current });
+  }, [view]);
 
   if (view?.type === "detail" && byId(view.id)) {
     const route = byId(view.id);
@@ -200,48 +213,58 @@ export default function Trasy({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      {/* Pusty stan jest tylko tutaj: bez tras nie ma ani drugiego przycisku, ani pustej listy */}
+      <GpxMap count={roots.length} auto={!returning.current}>
+        {roots.length === 0 && !showForm && (
+          <>
+            <div>Nikt jeszcze nie zaproponował trasy</div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowForm(true)}>
+              <LuPlus size={16} /> Zaproponuj trasę
+            </button>
+          </>
+        )}
+      </GpxMap>
+
       {showForm ? (
         <RouteForm projectId={projectId} members={members} onAdd={onAddRoute} onClose={() => setShowForm(false)} />
-      ) : (
+      ) : roots.length > 0 && (
         <button className="btn btn-primary route-add-btn" onClick={() => setShowForm(true)}>
           <LuPlus size={18} /> Zaproponuj trasę
         </button>
       )}
 
-      <Reveal id="trasy-lista" className="card">
+      {roots.length > 0 && <Reveal id="trasy-lista" className="card">
         <div className="card-title">
           <span><LuRoute size={16} /></span> Trasy wyprawy ({roots.length})
         </div>
 
-        {roots.length > 0 && (
-          <div className="filter-panel attachment-filters">
-            <div className="payer-select-wrap">
-              <button className={`chip chip-sm ${filterKind == null ? "active" : ""}`} onClick={() => setFilterKind(null)}>Wszystkie</button>
-              {ROUTE_KINDS.map(k => (
-                <button key={k.id} className={`chip chip-sm ${filterKind === k.id ? "active" : ""}`}
-                  onClick={() => setFilterKind(k.id)}>{k.label}</button>
-              ))}
-            </div>
-            {(days.length > 0) && (
-              <div className="payer-select-wrap">
-                <button className={`chip chip-sm ${filterDay == null ? "active" : ""}`} onClick={() => setFilterDay(null)}>Każdy dzień</button>
-                {days.map(d => (
-                  <button key={d} className={`chip chip-sm ${filterDay === d ? "active" : ""}`}
-                    onClick={() => setFilterDay(d)}>{dayLabel(d)}</button>
-                ))}
-                {hasNoDay && (
-                  <button className={`chip chip-sm ${filterDay === NO_DAY ? "active" : ""}`}
-                    onClick={() => setFilterDay(NO_DAY)}>Bez dnia</button>
-                )}
-              </div>
-            )}
+        <div className="filter-panel attachment-filters">
+          <div className="payer-select-wrap">
+            <button className={`chip chip-sm ${filterKind == null ? "active" : ""}`} onClick={() => setFilterKind(null)}>Wszystkie</button>
+            {ROUTE_KINDS.map(k => (
+              <button key={k.id} className={`chip chip-sm ${filterKind === k.id ? "active" : ""}`}
+                onClick={() => setFilterKind(k.id)}>{k.label}</button>
+            ))}
           </div>
-        )}
+          {(days.length > 0) && (
+            <div className="payer-select-wrap">
+              <button className={`chip chip-sm ${filterDay == null ? "active" : ""}`} onClick={() => setFilterDay(null)}>Każdy dzień</button>
+              {days.map(d => (
+                <button key={d} className={`chip chip-sm ${filterDay === d ? "active" : ""}`}
+                  onClick={() => setFilterDay(d)}>{dayLabel(d)}</button>
+              ))}
+              {hasNoDay && (
+                <button className={`chip chip-sm ${filterDay === NO_DAY ? "active" : ""}`}
+                  onClick={() => setFilterDay(NO_DAY)}>Bez dnia</button>
+              )}
+            </div>
+          )}
+        </div>
 
         {filtered.length === 0 ? (
           <div className="empty-state">
             <div className="empty-icon"><LuRoute size={30} /></div>
-            <div>{roots.length === 0 ? "Nikt jeszcze nie zaproponował trasy" : "Brak tras dla wybranych filtrów"}</div>
+            <div>Brak tras dla wybranych filtrów</div>
           </div>
         ) : (
           <ul className="route-list">
@@ -251,7 +274,7 @@ export default function Trasy({
             ))}
           </ul>
         )}
-      </Reveal>
+      </Reveal>}
     </div>
   );
 }

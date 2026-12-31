@@ -1,14 +1,12 @@
 import { useRef } from "react";
 import useStage from "./useStage";
 import { plural } from "../lib/format";
+import { K, E } from "../lib/motion";
 
 // Góra Ekipy: „Rowerołowienie”. Ścieżki, czasy i wzory przeniesione 1:1 z zatwierdzonego wzorca.
 // JSX opisuje ostatnią klatkę; ruch robi drawFrame na atrybutach SVG.
 const END = 4300;
 const FLOAT_Y = 141.04;   // spławik w ostatniej klatce
-
-const K = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
-const E = t => (t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 
 // Linia rysowana od `from` do `to` ms
 const Line = ({ from, to, ...path }) => <path data-from={from} data-to={to} {...path} />;
@@ -76,9 +74,9 @@ export default function RideFishing({ count, onAddFirst }) {
   const float = `translate(316 ${FLOAT_Y})`;
 
   return (
-    <div className="card ride-card">
-      <div className="ride-top"><span>Ekipa</span><b>{count} {plural(count, "osoba", "osoby", "osób")}</b></div>
-      <button ref={ref} type="button" className="ride-art" onClick={replay} title="Odtwórz animację"
+    <div className="card art-card">
+      <div className="art-top"><span>Ekipa</span><b>{count} {plural(count, "osoba", "osoby", "osób")}</b></div>
+      <button ref={ref} type="button" className="art-button" onClick={replay} title="Odtwórz animację"
         aria-label="Rowerołowienie: rower na brzegu, wędka, spławik i ryba. Odtwórz animację">
         <svg viewBox="0 0 358 184" aria-hidden="true">
           {/* Góry w tle */}
