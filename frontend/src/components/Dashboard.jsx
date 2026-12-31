@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import Logo       from "./Logo";
+import CompassButton from "./CompassButton";
 import Ekipa      from "./Ekipa";
 import Finanse    from "./Finanse";
 import Ekwipunek  from "./Ekwipunek";
@@ -406,9 +407,7 @@ export default function Dashboard({ project, onBack }) {
           </nav>
 
           {/* Tylko przycisk powrotu — usuwanie projektu jest wyłącznie w liście wypraw */}
-          <button className="back-to-trips-btn" onClick={onBack}>
-            ← Wyprawy
-          </button>
+          <CompassButton onClick={onBack} />
         </div>
       </header>
 

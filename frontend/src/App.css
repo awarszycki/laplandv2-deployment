@@ -49,6 +49,10 @@
   --logo-dot:      var(--highlight);   /* punkt na szczycie */
   --logo-bg:       var(--bg);    /* tło pod znakiem = obwódka punktu */
 
+  /* Przycisk powrotu z kompasem: na gradiencie nagłówka i na --nav */
+  --compass-line:  rgba(255,255,255,0.55);
+  --compass-bg:    rgba(7,11,20,0.35);
+
   /* Rysunek „Rowerołowienie” (Ekipa) */
   --ride-line:     #eaf0fa;   /* rower, wędka, brzeg */
   --ride-thread:   #c6d0e2;   /* żyłka, podpis karty */
@@ -223,13 +227,19 @@ html, body, #root {
 }
 .tab-btn:focus-visible { outline-offset: -4px; }
 
-.back-to-trips-btn {
-  margin-left: auto; padding: 0 28px;
-  border: none; background: transparent; cursor: pointer;
-  color: var(--text); font-family: var(--font-body); font-size: 15px; font-weight: 600; white-space: nowrap;
+/* Powrót do listy wypraw: kompas (CompassButton.jsx) */
+.compass-btn {
+  display: inline-flex; align-items: center; gap: 8px; align-self: center; flex-shrink: 0;
+  height: 44px; margin: 0 28px 0 auto; padding: 0 14px 0 8px;
+  border: 1.5px solid var(--compass-line); border-radius: 999px; background: var(--compass-bg);
+  color: var(--text-on-fill); font-family: var(--font-body); font-size: 15px; font-weight: 600; white-space: nowrap;
+  cursor: pointer; transition: transform var(--dur-fast); -webkit-tap-highlight-color: transparent;
 }
-.back-to-trips-btn:hover { text-decoration: underline; }
-.back-to-trips-btn:focus-visible { outline-offset: -6px; }
+.compass-btn:hover { border-color: var(--text-on-fill); }
+.compass-btn:active { transform: scale(.96); }
+.compass-btn svg { width: 28px; height: 28px; fill: none; stroke: var(--text-on-fill); stroke-linecap: round; stroke-linejoin: round; }
+.compass-btn .compass-north { fill: var(--highlight); stroke: none; }
+.compass-btn .compass-south { fill: var(--text-on-fill); stroke: none; }
 
 /* ── TYTUŁ WYPRAWY — duży w Ekipie, jedna linia w pozostałych zakładkach ── */
 .trip-title { margin-bottom: 24px; }
@@ -1046,7 +1056,7 @@ input.name-input {
   .tab-nav { margin-left: 4px; }
   .tab-btn { padding: 0 11px; font-size: 14px; letter-spacing: 0.04em; }
   .header-logo { padding: 0 44px 0 18px; }
-  .back-to-trips-btn { padding: 0 16px; }
+  .compass-btn { margin-right: 16px; }
 }
 
 /* Telefon: dolna nawigacja, kompaktowy nagłówek */
@@ -1058,7 +1068,7 @@ input.name-input {
   }
   .header-inner { height: 60px; }
   .header-logo { padding: 0 12px 0 16px; background: none; clip-path: none; }
-  .back-to-trips-btn { padding: 0 16px 0 8px; color: var(--text-on-fill); }
+  .compass-btn { margin-right: 12px; }
 
   .desktop-only {
     display: none !important;
