@@ -9,7 +9,7 @@ import {
 } from "../lib/attachments";
 import { loadCurrentMember, saveCurrentMember } from "../lib/identity";
 import Reveal from "./Reveal";
-import PaperPlane from "./PaperPlane";
+import FerryTicket from "./FerryTicket";
 
 const ALL = "all";   // „dla wszystkich” w formularzu i filtrze
 
@@ -78,7 +78,7 @@ export default function Pliki({ projectId, members, attachments, onAddAttachment
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
 
-      <PaperPlane attachments={attachments} onAddFirst={() => fileInput.current.click()} />
+      <FerryTicket attachments={attachments} onAddFirst={() => fileInput.current.click()} />
 
       {/* ── Dodawanie ── */}
       <div className="card">

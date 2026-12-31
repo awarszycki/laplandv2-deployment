@@ -53,12 +53,15 @@
   --compass-line:  rgba(255,255,255,0.55);
   --compass-bg:    rgba(7,11,20,0.35);
 
-  /* Rysunki „Rowerołowienie” (Ekipa) i GPX → mapa (Trasy) */
-  --ride-line:     #eaf0fa;   /* rower, wędka, brzeg; obrys kartki i mapy */
+  /* Rysunki „Rowerołowienie” (Ekipa), GPX → mapa (Trasy), bilet → prom (Pliki) */
+  --ride-line:     #eaf0fa;   /* rower, wędka, brzeg; obrys kartki, mapy, biletu i promu */
   --ride-thread:   #c6d0e2;   /* żyłka, podpis karty */
-  --art-paper:     #1b2740;   /* wypełnienie mapy */
-  --art-detail:    #8fa6cc;   /* wiersze w pliku */
+  --art-paper:     #1b2740;   /* wypełnienie mapy, biletu i kadłuba */
+  --art-detail:    #8fa6cc;   /* wiersze w pliku; kod kreskowy, okna i dym promu */
   --map-contour:   #3f639c;   /* poziomice */
+  --ferry-house:   #e5705e;   /* szwedzki domek */
+  --ferry-flag:    #2f6fd6;
+  --ferry-cross:   #facc15;
 
   /* Stany */
   --success:       #4ade80;
@@ -1233,7 +1236,7 @@ input.name-input {
 .logo-hero-mark .stage-dot { width: 32px; height: 32px; margin: -16px 0 0 -16px; box-shadow: 0 0 0 6px var(--logo-bg); }
 .logo-hero .logo-word > span { display: inline-block; }
 
-/* Karta z rysunkiem, który odtwarza dotknięcie (RideFishing.jsx, GpxMap.jsx) */
+/* Karta z rysunkiem, który odtwarza dotknięcie (RideFishing.jsx, GpxMap.jsx, FerryTicket.jsx) */
 .art-card { padding: 0; overflow: hidden; }
 .art-top { display: flex; justify-content: space-between; padding: 12px 16px 0; color: var(--ride-thread); font-size: 13px; }
 .art-top b { color: var(--text-on-fill); font-weight: 600; }
@@ -1245,7 +1248,7 @@ input.name-input {
 .art-button svg { display: block; width: 100%; height: auto; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .art-info { padding: 0 16px 14px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text); }
 .art-info > div + .btn { margin-top: 10px; }
-/* Kolory rysunków */
+/* Wspólne kolory GpxMap i FerryTicket */
 .art-line { stroke: var(--ride-line); }
 .art-detail { stroke: var(--art-detail); }
 .art-accent { stroke: var(--highlight); }
@@ -1322,20 +1325,14 @@ input.name-input {
 .gpx-points { fill: var(--ride-line); }
 .gpx-hole { fill: var(--surface-1); }
 
-/* Pliki: papierowy samolot */
-.flight { display: flex; align-items: center; gap: 18px; }
-/* Margines w px, nie w %: samolot ląduje tuż przy kropce i liczbie także na szerokim ekranie */
-.flight-sky { position: relative; flex: 1; min-width: 0; height: 76px; margin-right: 36px; }
-.flight-sky .stage-dot { margin-left: 25px; }
-.flight-sky > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.flight-sky > svg path { fill: none; stroke: var(--text-dim); stroke-width: 2.5; stroke-dasharray: 7 7; vector-effect: non-scaling-stroke; }
-.flight-plane { position: absolute; width: 40px; height: 32px; margin: -16px 0 0 -20px; }
-.flight-plane svg { display: block; width: 100%; height: 100%; }
-.plane-wing { fill: var(--text); }
-.plane-fold { fill: var(--line-strong); }
-.flight-count { display: flex; flex-direction: column; align-items: center; color: var(--text-dim); font-size: 15px; font-weight: 600; line-height: 1.2; }
-.flight-count strong { font-family: var(--font-number); font-size: 48px; font-weight: var(--fw-hero); line-height: 1; color: var(--text); }
-.flight-summary { margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--text-dim); }
+/* Pliki: bilet zamienia się w prom (FerryTicket.jsx) */
+.ferry-house { stroke: var(--ferry-house); }
+.ferry-flag { fill: var(--ferry-flag); }
+.ferry-cross { stroke: var(--ferry-cross); }
+.art-line.ferry-stub { fill: var(--art-paper); }
+.art-print .ferry-route { fill: var(--brand-3); }
+.ferry-holes { fill: var(--art-detail); }
+.ferry-sea { stroke: var(--brand-3); }
 
 /* ── Jeden przebieg światła (LightSweep.jsx): nowa pozycja, chwila wyboru wariantu ──
    Stan bazowy pasa jest poza kadrem, więc bez animacji nic nie widać. */

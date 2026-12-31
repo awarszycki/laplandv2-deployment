@@ -44,7 +44,7 @@ export function takeFresh(key) {
   return valid;
 }
 
-// Klatki przejazdu po linii odsłanianej od lewej do prawej (kropka, samolot).
+// Klatki przejazdu po linii odsłanianej od lewej do prawej (kropka).
 // Czoło odsłaniania ma x = krzywa(t) · szerokość, dlatego offset klatki to ułamek szerokości,
 // krzywą ustawia się dla całej animacji (options.easing), a między klatkami zostaje linear.
 // pts — punkty linii we współrzędnych viewBox width × height, x rosnąco; end — indeks punktu, na którym
@@ -65,7 +65,7 @@ export function rideFrames(pts, end, width, height, from = pts[0][0], to = pts[p
   return frames;
 }
 
-// Wzory rysunków klatka po klatce (RideFishing, GpxMap; useStage: stage.run)
+// Wzory rysunków klatka po klatce (RideFishing, GpxMap, FerryTicket; useStage: stage.run)
 export const K = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));   // postęp 0–1 między a i b ms
 export const E = t => (t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);        // łagodny start i koniec
 export const B = t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;              // lekkie przestrzelenie
