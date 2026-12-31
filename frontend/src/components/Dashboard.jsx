@@ -394,7 +394,7 @@ export default function Dashboard({ project, onBack }) {
       <header className="app-header">
         <div className="header-inner">
           <button type="button" className="header-logo" onClick={onBack} title="Lista wypraw">
-            <Logo size={34} inline />
+            <Logo />
           </button>
 
           <nav className="tab-nav desktop-only">
