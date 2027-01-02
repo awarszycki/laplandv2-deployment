@@ -68,6 +68,10 @@ class ProjectBase(BaseModel):
 class ProjectCreate(ProjectBase):
     pass
 
+class ProjectPatch(BaseModel):
+    name:        Optional[str] = None
+    description: Optional[str] = None
+
 class Project(ProjectBase):
     id: int
 
@@ -163,6 +167,21 @@ async def health():
 
 # ── PROJEKTY ──────────────────────────────────────────────────────────
 
+def _check_project_fields(data: dict) -> dict:
+    """Walidacja wspólna dla POST i PATCH: oczyszczone pola, limity z kolumn w bazie."""
+    out = dict(data)
+    if "name" in out:
+        out["name"] = (out["name"] or "").strip()
+        if not out["name"]:
+            raise HTTPException(status_code=422, detail="Podaj nazwę wyprawy")
+        if len(out["name"]) > 255:   # VARCHAR(255)
+            raise HTTPException(status_code=422, detail="Nazwa może mieć najwyżej 255 znaków")
+    if "description" in out:
+        out["description"] = (out["description"] or "").strip() or None
+        if len((out["description"] or "").encode()) > 65535:   # TEXT
+            raise HTTPException(status_code=422, detail="Opis jest za długi")
+    return out
+
 @app.get("/api/projects", response_model=List[Project])
 async def get_projects(pool=Depends(get_db_pool)):
     async with pool.acquire() as conn:
@@ -172,13 +191,33 @@ async def get_projects(pool=Depends(get_db_pool)):
 
 @app.post("/api/projects", response_model=Project)
 async def create_project(project: ProjectCreate, pool=Depends(get_db_pool)):
+    data = _check_project_fields(project.model_dump())
     async with pool.acquire() as conn:
         async with conn.cursor() as cur:
             await cur.execute(
                 "INSERT INTO projects (name, description) VALUES (%s, %s)",
-                (project.name, project.description),
+                (data["name"], data["description"]),
             )
-            return {**project.model_dump(), "id": cur.lastrowid}
+            return {**data, "id": cur.lastrowid}
+
+@app.patch("/api/projects/{project_id}", response_model=Project)
+async def patch_project(project_id: int, patch: ProjectPatch, pool=Depends(get_db_pool)):
+    """Zmienia tylko nazwę i opis wyprawy."""
+    data = _check_project_fields(patch.model_dump(exclude_unset=True))
+    if not data:
+        raise HTTPException(status_code=400, detail="Brak danych do aktualizacji")
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                f"UPDATE projects SET {', '.join(f'{k}=%s' for k in data)} WHERE id = %s",
+                (*data.values(), project_id),
+            )
+            # Istnienie sprawdza odczyt: rowcount to 0 także przy zapisie bez zmian
+            await cur.execute("SELECT id, name, description FROM projects WHERE id = %s", (project_id,))
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Wyprawa nie istnieje")
+            return row
 
 @app.delete("/api/projects/{project_id}")
 async def delete_project(project_id: int, pool=Depends(get_db_pool)):

@@ -49,6 +49,10 @@ export const SECTION_ICONS = {
     lines: ["M4 24 Q10 24 16 16 Q22 8 28 8"] },
   memberCosts: { color: TEAL, accent: dot(24, 21, 4.6),
     lines: ["M12 5 A4.5 4.5 0 1 1 11.9 5", "M16 27 H4 Q4 18 12 18 Q14.5 18 16.2 18.9"] },
+  warning: { color: ORANGE, accent: line("M16 12.5 V18.5 M16 22.8 V22.9", 3),
+    lines: ["M16 4.5 L29 27 H3 Z"] },
+  editProject: { color: YELLOW, accent: fill("M13 19.5 L14.2 14.7 L24.5 4.4 L28.1 8 L17.8 18.3 Z"),
+    lines: ["M26 17 V27.5 H5 V6 H15.5"] },
   remove: { color: PINK, accent: line("M13.3 15.2 L18.7 21.2 M18.7 15.2 L13.3 21.2"),
     lines: ["M5.5 9 H26.5 M12 9 V4.5 H20 V9", "M8 9 L9.5 27.5 H22.5 L24 9"] },
 };

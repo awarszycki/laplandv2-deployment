@@ -51,6 +51,7 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         │   ├── mapTiles.js       # warstwy Mapy.com / OpenTopoMap, atrybucja, sprawdzenie klucza
         │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
         │   ├── sectionIcons.js   # kształty ikon nagłówków sekcji (jedyne źródło, rysuje je SectionIcon) — bez Reacta
+        │   ├── projects.js       # nazwa i opis wyprawy: limity, komunikaty, zapis (tworzenie i edycja) — bez Reacta
         │   ├── logo.js           # kształty znaku: wersja szczegółowa, prosta i mini (Logo, LogoHero, ikony) — bez Reacta
         │   ├── motion.js         # ruch: prefersReducedMotion(), pamięć „już widziane” (hasSeen/markSeen), rideFrames (przejazd po linii) — bez Reacta
         │   └── colors.js         # kolory avatarów (tokeny --c-1…--c-8 w App.css): memberColors dla osób, getAvatarColor dla wypraw
@@ -70,6 +71,8 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
             ├── LightSweep.jsx    # jednorazowy przebieg światła; FreshSweep — przez nowo dodaną pozycję
             ├── ProfileDot.jsx    # kropka na szczycie profilu + przejazd na czole linii (rideToSummit)
             ├── ProjectSelector.jsx, DeleteProjectDialog.jsx, ConfirmDialog.jsx
+            ├── ActionMenu.jsx    # przycisk „⋯” z menu (na razie tylko lista wypraw)
+            ├── EditProjectDialog.jsx, ProjectForm.jsx  # edycja wyprawy; wspólny formularz tworzenia i edycji
             ├── Dashboard.jsx     # ładuje dane projektu, trzyma handlery CRUD; zakładki Ekipa / Finanse / Ekwipunek / Pliki / Trasy
             ├── Ekipa.jsx         # uczestnicy (+ rozwijana lista plików uczestnika); na górze SelectedRoutesCard
             ├── SelectedRoutesCard.jsx           # karta „Wybrane trasy” (po jednej na dzień) z linkiem do szczegółów
@@ -92,6 +95,15 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
 Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`, `attachments`, `routes` mają `project_id` (FK do `projects`, `ON DELETE CASCADE`); endpointy GET przyjmują `?project_id=`.
 
 ## Moduły
+
+### Wyprawy — nazwa i opis
+
+- Endpointy: `GET`, `POST /api/projects`, `PATCH` i `DELETE /api/projects/{id}`. `PATCH` zmienia tylko `name` i `description`; 404, gdy wyprawy nie ma.
+- **Limity wynikają z kolumn w bazie:** nazwa 1–255 znaków (po obcięciu spacji), opis do 65 535 bajtów (pusty → `NULL`), inaczej 422. Te same limity i komunikaty w `_check_project_fields` (`main.py`) i `lib/projects.js` — zmieniaj razem.
+- Edycja i usuwanie są tylko na ekranie wyboru, w menu „⋯” w wierszu wyprawy. Otwarcie wyprawy i „⋯” to osobne przyciski (nie zagnieżdżać). Przy tytule wewnątrz wyprawy edycji nie ma.
+- **`ActionMenu`** (`label`, `items`) — wspólny komponent menu „⋯”: portal w `<body>`, sam wybiera stronę, zamyka się po dotknięciu obok, Escape, Tab, przewinięciu i zmianie rozmiaru; fokus wraca na „⋯” (`onSelect` dostaje ten przycisk, żeby okno mogło oddać fokus po zamknięciu).
+- Usuwanie wymaga przepisania nazwy (`sameProjectName` w `lib/projects.js`); przy błędzie API wyprawa zostaje na liście, a komunikat jest w oknie.
+- `ProjectForm` po błędzie zostawia wpisany tekst; `ref` zatrzymuje podwójne wysłanie. Kliknięcie tła nie zamyka okna edycji.
 
 ### Finanse — szczegóły kosztów osoby
 
