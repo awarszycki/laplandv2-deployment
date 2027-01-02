@@ -14,6 +14,7 @@ import Reveal from "./Reveal";
 import { useDrawOnce } from "./useEnterOnce";
 import ProfileDot, { rideToSummit } from "./ProfileDot";
 import { FreshSweep } from "./LightSweep";
+import SectionIcon from "./SectionIcon";
 
 const NO_DAY = "none";   // filtr „bez dnia”
 
@@ -235,7 +236,7 @@ export default function Trasy({
 
       {roots.length > 0 && <Reveal id="trasy-lista" className="card">
         <div className="card-title">
-          <span><LuRoute size={16} /></span> Trasy wyprawy ({roots.length})
+          <SectionIcon name="routes" /> Trasy wyprawy ({roots.length})
         </div>
 
         <div className="filter-panel attachment-filters">

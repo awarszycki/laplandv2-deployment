@@ -5,12 +5,13 @@ import { formatAmount } from "../lib/format";
 import {
   LuShirt, LuTent, LuUtensils, LuCompass,
   LuBatteryFull, LuDroplets, LuLuggage, LuFileText,
-  LuHandshake, LuPackageOpen,
+  LuPackageOpen,
   LuPencil, LuCheck, LuX,
 } from "react-icons/lu";
 import FitValue from "./FitValue";
 import Reveal from "./Reveal";
 import BackpackGauge from "./BackpackGauge";
+import SectionIcon from "./SectionIcon";
 
 
 export const CATEGORIES = [
@@ -366,7 +367,7 @@ export default function Ekwipunek({
       {/* ── Ekwipunek wspólny ── */}
       <Reveal id="ekwipunek-wspolny" order={2} className="card">
         <div className="card-title">
-          <span style={{ display: "inline-flex", alignItems: "center", marginRight: "6px" }}><LuHandshake /></span>
+          <SectionIcon name="sharedGear" />
           Wspólna lista
           {sharedGear.length > 0 && (
             <span style={{ marginLeft: "auto", fontSize: "15px", color: "var(--text-dim)", letterSpacing: 0 }}>

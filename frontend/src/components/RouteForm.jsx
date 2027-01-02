@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
-import { LuRoute, LuFolderOpen, LuX, LuGitBranch } from "react-icons/lu";
+import { LuRoute, LuFolderOpen, LuX } from "react-icons/lu";
 import { KIND_ICON, KindBadge, dayLabel } from "./RouteBadges";
+import SectionIcon from "./SectionIcon";
 import { formatSize } from "../lib/attachments";
 import { loadCurrentMember, saveCurrentMember } from "../lib/identity";
 import {
@@ -70,7 +71,7 @@ export default function RouteForm({ projectId, members, parent, onAdd, onClose }
   return (
     <div className="card">
       <div className="card-title route-form-title">
-        <span>{parent ? <LuGitBranch size={16} /> : <LuRoute size={16} />}</span>
+        <SectionIcon name={parent ? "changeRoute" : "addRoute"} />
         {parent ? "Zaproponuj zmianę" : "Zaproponuj trasę"}
         <button type="button" className="btn-icon-action" title="Zamknij" onClick={onClose}><LuX size={16} /></button>
       </div>
