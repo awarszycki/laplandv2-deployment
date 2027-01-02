@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { LuThumbsUp, LuCircleCheck, LuMessageSquare, LuSend, LuTrash2 } from "react-icons/lu";
+import { LuThumbsUp, LuCircleCheck, LuSend, LuTrash2 } from "react-icons/lu";
 import ConfirmDialog from "./ConfirmDialog";
 import { useMemberColor } from "./MemberColors";
 import { initials } from "../lib/colors";
 import { loadCurrentMember, saveCurrentMember } from "../lib/identity";
 import { isSelected, voteCount } from "../lib/routes";
 import { dayLabel } from "./RouteBadges";
+import SectionIcon from "./SectionIcon";
 
 function formatDateTime(value) {
   if (!value) return "";
@@ -138,7 +139,7 @@ export function RouteComments({ route, members, memberId, onAdd, onDelete }) {
   return (
     <div className="card">
       <div className="card-title">
-        <span><LuMessageSquare size={16} /></span> Komentarze ({route.comment_count ?? 0})
+        <SectionIcon name="comments" /> Komentarze ({route.comment_count ?? 0})
       </div>
 
       {comments === null ? (

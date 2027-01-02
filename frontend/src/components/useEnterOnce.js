@@ -22,9 +22,12 @@ export const RevealScope = createContext("");
 // endAnimation — nazwa keyframes ostatniej animacji. animationend bąbelkuje, więc liczy się tylko ta nazwa
 //               i tylko na samym elemencie albo na jego grupach (endTarget — selektor), nie na innych potomkach.
 // onRun       — wywoływane przy starcie animacji (dla ruchu w JS); może zwrócić funkcję sprzątającą.
+// memory      — własny zbiór „już widziane” (Set) zamiast pamięci sesji, np. na jedno otwarcie zakładki.
+// cleanupMs   — zapasowe sprzątanie klas; dłuższe niż animacja razem z opóźnieniem.
 // minRatio    — jaka część elementu musi być widoczna (0 = wystarczy krawędź).
 export default function useEnterOnce(el, {
   id, waitClass, runClass, endAnimation, endTarget = null, minRatio = 0, rootMargin = "0px", onRun = null,
+  memory = null, cleanupMs = CLEANUP_TIMEOUT_MS,
 }) {
   const runRef = useRef(onRun);
   runRef.current = onRun;
@@ -32,7 +35,7 @@ export default function useEnterOnce(el, {
   const key = id ? `${scope}:${id}` : null;
 
   useLayoutEffect(() => {
-    if (!el || !key || hasSeen(key) || prefersReducedMotion() || typeof IntersectionObserver !== "function") return;
+    if (!el || !key || (memory ? memory.has(key) : hasSeen(key)) || prefersReducedMotion() || typeof IntersectionObserver !== "function") return;
 
     el.classList.add(waitClass);
     let timer = null;
@@ -55,14 +58,14 @@ export default function useEnterOnce(el, {
     }
 
     function show(animate) {
-      markSeen(key);
+      if (memory) memory.add(key); else markSeen(key);
       if (!animate) { finish(); return; }
       observer.disconnect();
       el.addEventListener("animationend", onEnd);
       el.classList.remove(waitClass);
       el.classList.add(runClass);
       stopRun = runRef.current?.() ?? null;
-      timer = setTimeout(finish, CLEANUP_TIMEOUT_MS);
+      timer = setTimeout(finish, cleanupMs);
     }
 
     // Element bez rozmiaru: obserwator nie zgłosi samej zmiany rozmiaru (dla pola 0 podaje ratio 1),
@@ -93,7 +96,7 @@ export default function useEnterOnce(el, {
     timer = setTimeout(() => show(false), OBSERVER_TIMEOUT_MS);
 
     return finish;
-  }, [el, key, waitClass, runClass, endAnimation, endTarget, minRatio, rootMargin]);
+  }, [el, key, waitClass, runClass, endAnimation, endTarget, minRatio, rootMargin, memory, cleanupMs]);
 }
 
 // Rysowanie profilu wysokości od startu do mety (duży wykres i miniatury): linia .draw-line

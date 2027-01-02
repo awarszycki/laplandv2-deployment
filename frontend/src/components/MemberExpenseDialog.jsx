@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { LuX } from "react-icons/lu";
+import SectionIcon from "./SectionIcon";
 import { calculateMemberBreakdown } from "../lib/finance";
 import { formatAmount } from "../lib/format";
 
@@ -45,7 +46,8 @@ export default function MemberExpenseDialog({ member, members, expenses, onClose
         aria-labelledby="member-expense-title"
       >
         <header className="member-expense-header">
-          <div>
+          <SectionIcon name="memberCosts" />
+          <div className="member-expense-heading">
             <h2 id="member-expense-title" className="dialog-title">Rozliczenie: {member.name}</h2>
             <p className="member-expense-subtitle">Szczegóły kwot w bilansie</p>
           </div>

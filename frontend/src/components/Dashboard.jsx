@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from "react";
 import Logo       from "./Logo";
 import CompassButton from "./CompassButton";
 import Ekipa      from "./Ekipa";
@@ -7,6 +7,7 @@ import Ekwipunek  from "./Ekwipunek";
 import Pliki      from "./Pliki";
 import SelectedRoutesCard from "./SelectedRoutesCard";
 import { RevealScopeProvider } from "./Reveal";
+import { OpeningScopeProvider } from "./SectionIcon";
 import { MemberColorsProvider } from "./MemberColors";
 import { markFresh } from "../lib/motion";
 
@@ -68,6 +69,7 @@ function gearByMemberAndCategory(rawItems) {
 
 export default function Dashboard({ project, onBack }) {
   const [tab, setTab]               = useState("ekipa");
+  const opening = useMemo(() => new Set(), [tab]);   // ikony nagłówków i przelewy: raz na otwarcie zakładki
   const [members, setMembers]       = useState([]);
   const [expenses, setExpenses]     = useState([]);
   const [gearItems, setGearItems]   = useState([]);
@@ -413,6 +415,7 @@ export default function Dashboard({ project, onBack }) {
 
       {/* Wejście kart (Reveal) raz na wyprawę w sesji — nie przy każdej zmianie zakładki */}
       <RevealScopeProvider value={String(project.id)}>
+      <OpeningScopeProvider value={opening}>
       <MemberColorsProvider members={members}>
       <main className="app-main">
         <div className={`trip-title${tab === "ekipa" ? "" : " compact"}`}>
@@ -488,6 +491,7 @@ export default function Dashboard({ project, onBack }) {
         )}
       </main>
       </MemberColorsProvider>
+      </OpeningScopeProvider>
       </RevealScopeProvider>
 
       <nav className="mobile-bottom-nav">

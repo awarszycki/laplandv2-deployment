@@ -1,4 +1,4 @@
-import React from "react";
+import SectionIcon from "./SectionIcon";
 
 export default function ConfirmDialog({
   isOpen,
@@ -15,9 +15,10 @@ export default function ConfirmDialog({
   return (
     <div className="dialog-overlay">
       <div className="dialog" style={{ maxWidth: "380px" }}>
-        <h2 className="dialog-title" style={{ marginBottom: "10px" }}>
-          {title}
-        </h2>
+        <div className="dialog-head">
+          <SectionIcon name="remove" />
+          <h2 className="dialog-title">{title}</h2>
+        </div>
         <p className="dialog-text" style={{ marginBottom: "24px" }}>
           {message}
         </p>

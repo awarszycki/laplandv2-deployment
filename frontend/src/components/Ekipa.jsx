@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 // 1. Importujemy profesjonalne ikony z zestawu Lucide (lu)
-import { LuSwords, LuLayoutDashboard, LuPencil, LuTrash2 } from "react-icons/lu";
+import { LuPencil, LuTrash2 } from "react-icons/lu";
 
 import { useMemberColor } from "./MemberColors";
 import { initials } from "../lib/colors";
@@ -10,6 +10,7 @@ import AttachmentList from "./AttachmentList";
 import FitValue from "./FitValue";
 import Reveal from "./Reveal";
 import RideFishing from "./RideFishing";
+import SectionIcon from "./SectionIcon";
 
 function getGearStats(gearForMember) {
   let total = 0, packed = 0;
@@ -62,9 +63,8 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
 
       {/* Podsumowanie */}
       <Reveal id="ekipa-podsumowanie" order={1} className="card">
-        {/* Zmieniono emoji 📊 na ikonę LuLayoutDashboard */}
         <div className="card-title">
-          <span><LuLayoutDashboard size={16} /></span> Podsumowanie wyprawy
+          <SectionIcon name="summary" /> Podsumowanie wyprawy
         </div>
         <div className="stat-tiles trip-summary">
           <div className="stat-tile stat">
@@ -80,9 +80,8 @@ export default function Ekipa({ members, expenses, myGear, attachments, currentU
 
       {/* Lista uczestników */}
       <Reveal id="ekipa-lista" order={2} className="card">
-        {/* Zmieniono emoji ⚔️ na ikonę LuSwords */}
         <div className="card-title">
-          <span><LuSwords size={16} /></span> Uczestnicy
+          <SectionIcon name="members" /> Uczestnicy
         </div>
 
         <ul className="member-list">

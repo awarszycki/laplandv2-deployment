@@ -10,6 +10,7 @@ import {
 import { loadCurrentMember, saveCurrentMember } from "../lib/identity";
 import Reveal from "./Reveal";
 import FerryTicket from "./FerryTicket";
+import SectionIcon from "./SectionIcon";
 
 const ALL = "all";   // „dla wszystkich” w formularzu i filtrze
 
@@ -83,7 +84,7 @@ export default function Pliki({ projectId, members, attachments, onAddAttachment
       {/* ── Dodawanie ── */}
       <div className="card">
         <div className="card-title">
-          <span><LuPaperclip size={16} /></span> Dodaj załącznik
+          <SectionIcon name="addFile" /> Dodaj załącznik
         </div>
 
         <div className="form-group">
@@ -168,7 +169,7 @@ export default function Pliki({ projectId, members, attachments, onAddAttachment
       {/* ── Lista ── */}
       <Reveal id="pliki-lista" className="card">
         <div className="card-title">
-          <span><LuFolderOpen size={16} /></span> Załączniki wyprawy
+          <SectionIcon name="files" /> Załączniki wyprawy
         </div>
 
         {attachments.length > 0 && (

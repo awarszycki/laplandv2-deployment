@@ -50,6 +50,8 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
         │   ├── profile.js        # profil do rysowania: wygładzanie, skala osi Y, nachylenie i jego kolory — bez Reacta
         │   ├── mapTiles.js       # warstwy Mapy.com / OpenTopoMap, atrybucja, sprawdzenie klucza
         │   ├── identity.js       # ostatnio wybrany uczestnik („Dodaje” / „Proponuje”) w localStorage
+        │   ├── sectionIcons.js   # kształty ikon nagłówków sekcji (jedyne źródło, rysuje je SectionIcon) — bez Reacta
+        │   ├── projects.js       # nazwa i opis wyprawy: limity, komunikaty, zapis (tworzenie i edycja) — bez Reacta
         │   ├── logo.js           # kształty znaku: wersja szczegółowa, prosta i mini (Logo, LogoHero, ikony) — bez Reacta
         │   ├── motion.js         # ruch: prefersReducedMotion(), pamięć „już widziane” (hasSeen/markSeen), rideFrames (przejazd po linii) — bez Reacta
         │   └── colors.js         # kolory avatarów (tokeny --c-1…--c-8 w App.css): memberColors dla osób, getAvatarColor dla wypraw
@@ -62,11 +64,15 @@ Aplikacja do planowania wyjazdów grupowych (pierwotnie „Laponia 2026”): pro
             ├── RideFishing.jsx, PaidBar.jsx, BackpackGauge.jsx, FerryTicket.jsx, GpxMap.jsx  # góra Ekipy / Finansów / Ekwipunku / Plików / Tras
             ├── CompassButton.jsx # „Wyprawy” w nagłówku: powrót do listy, kompas z igłą
             ├── FitValue.jsx      # liczba z jednostką w jednej linii; za długą zmniejsza, nie ucina
+            ├── SectionIcon.jsx   # ikona nagłówka sekcji, rysuje się raz na otwarcie zakładki; OpeningScopeProvider w Dashboard
+            ├── TransferList.jsx  # „Przelewy”: płacący → moneta po łuku → odbiorca, kwota
             ├── Reveal.jsx        # jednorazowe wejście karty; RevealScopeProvider w Dashboard
             ├── useEnterOnce.js   # hook: jednorazowa animacja po wjeździe w ekran (Reveal) + useDrawOnce (rysowanie profilu)
             ├── LightSweep.jsx    # jednorazowy przebieg światła; FreshSweep — przez nowo dodaną pozycję
             ├── ProfileDot.jsx    # kropka na szczycie profilu + przejazd na czole linii (rideToSummit)
             ├── ProjectSelector.jsx, DeleteProjectDialog.jsx, ConfirmDialog.jsx
+            ├── ActionMenu.jsx    # przycisk „⋯” z menu (na razie tylko lista wypraw)
+            ├── EditProjectDialog.jsx, ProjectForm.jsx  # edycja wyprawy; wspólny formularz tworzenia i edycji
             ├── Dashboard.jsx     # ładuje dane projektu, trzyma handlery CRUD; zakładki Ekipa / Finanse / Ekwipunek / Pliki / Trasy
             ├── Ekipa.jsx         # uczestnicy (+ rozwijana lista plików uczestnika); na górze SelectedRoutesCard
             ├── SelectedRoutesCard.jsx           # karta „Wybrane trasy” (po jednej na dzień) z linkiem do szczegółów
@@ -90,9 +96,19 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 
 ## Moduły
 
+### Wyprawy — nazwa i opis
+
+- Endpointy: `GET`, `POST /api/projects`, `PATCH` i `DELETE /api/projects/{id}`. `PATCH` zmienia tylko `name` i `description`; 404, gdy wyprawy nie ma.
+- **Limity wynikają z kolumn w bazie:** nazwa 1–255 znaków (po obcięciu spacji), opis do 65 535 bajtów (pusty → `NULL`), inaczej 422. Te same limity i komunikaty w `_check_project_fields` (`main.py`) i `lib/projects.js` — zmieniaj razem.
+- Edycja i usuwanie są tylko na ekranie wyboru, w menu „⋯” w wierszu wyprawy. Otwarcie wyprawy i „⋯” to osobne przyciski (nie zagnieżdżać). Przy tytule wewnątrz wyprawy edycji nie ma.
+- **`ActionMenu`** (`label`, `items`) — wspólny komponent menu „⋯”: portal w `<body>`, sam wybiera stronę, zamyka się po dotknięciu obok, Escape, Tab, przewinięciu i zmianie rozmiaru; fokus wraca na „⋯” (`onSelect` dostaje ten przycisk, żeby okno mogło oddać fokus po zamknięciu).
+- Usuwanie wymaga przepisania nazwy (`sameProjectName` w `lib/projects.js`); przy błędzie API wyprawa zostaje na liście, a komunikat jest w oknie.
+- `ProjectForm` po błędzie zostawia wpisany tekst; `ref` zatrzymuje podwójne wysłanie. Kliknięcie tła nie zamyka okna edycji.
+
 ### Finanse — szczegóły kosztów osoby
 
 - Kliknięcie osoby w bilansie (`Finanse.jsx`) otwiera `MemberExpenseDialog`: udział osoby w każdym wydatku (data, kto zapłacił, kwota łączna i udział) oraz kwoty, które zapłaciła za innych. Liczy to `calculateMemberBreakdown()` w `lib/finance.js`.
+- **Przelewy (`TransferList.jsx`):** `calculateTransfers()` tylko przepisuje pole `name`, więc `Finanse` daje mu w nim całą osobę (`from` / `to` mają wtedy `id`; imiona mogą się powtarzać). Przy 0 przelewów karta zostaje, z tekstem zależnym od tego, czy są wydatki. Rysunek jest `aria-hidden`, czytnik dostaje zdanie `.sr-only`.
 - Kolumna **`expenses.created_at`** (`TIMESTAMP NULL`, migracja w `migrate.sql`): ustawiana na `CURRENT_TIMESTAMP` przy `POST /api/expenses`, niezmieniana przy `PUT`. API zwraca ją jako datę (`DATE(created_at)`, `YYYY-MM-DD`), `Dashboard` mapuje na `date`. Wydatki sprzed migracji mają `NULL` → w UI „Brak daty”.
 
 ### Załączniki (bilety, rezerwacje)
@@ -147,21 +163,23 @@ Dane są per projekt: tabele `members`, `expenses`, `gear_items`, `shared_gear`,
 - **Styl:** ciemny, sportowy, inspirowany aplikacją UTMB (inspiracja, nie kopia: bez ich logo, nazw, zdjęć i krojów). Wszystkie kolory, kroje i skala są w tokenach w `:root`.
 - **Kroje:** Saira 700/800 (`--font-number`, `--font-heading`) tylko do liczb, nagłówków i tytułu wyprawy; Saira Semi Condensed do etykiet, przycisków i tekstu. Oba z npm (`@fontsource`), bez CDN.
 - **Skala:** `--fs-stat` 28/32 px, `--fs-section` 22/26 px, `--fs-hero`, `--fs-label` 12/13 px (telefon / od 769 px). Najmniejszy tekst w interfejsie: 12 px (wyjątek: atrybucja mapy).
-- **Kolory:** `--highlight` (pomarańczowy: aktywna zakładka, główny przycisk, wyróżnienia, „Łącznie”) zawsze z ciemnym tekstem `--text-on-badge`; `--accent` (niebieski) **tylko dla linków** (wyjątek: ryba w `RideFishing`); aktywny chip — białe wypełnienie. Gradient marki `--brand-1…3`: biały tekst na `--brand-3` nie spełnia kontrastu, dlatego nagłówek na telefonie kończy się `--brand-3-deep`.
+- **Kolory:** `--highlight` (pomarańczowy: aktywna zakładka, główny przycisk, wyróżnienia, „Łącznie”) zawsze z ciemnym tekstem `--text-on-badge`; `--accent` (niebieski) **tylko dla linków** (wyjątki: ryba w `RideFishing`, ikony sekcji, łuk w Przelewach); aktywny chip — białe wypełnienie. Gradient marki `--brand-1…3`: biały tekst na `--brand-3` nie spełnia kontrastu, dlatego nagłówek na telefonie kończy się `--brand-3-deep`.
 - **Kontrast:** tekst drugorzędny ≥ 7:1, pozostały ≥ 4,5:1 — sprawdź przy zmianie tokenów.
 - **Kolory osób:** zawsze przez `useMemberColor()` (`MemberColors.jsx`), nie `getAvatarColor(id)`. `memberColors()` przydziela je po rosnącym id: bez powtórzeń do 8 osób, dodanie osoby nie zmienia pozostałych, usunięcie może zmienić kolor osobie, która trafiła na zajęty.
 - **Skośne krawędzie** (`clip-path`): blok logo, `.badge`, `.stat-tile` (krawędź kafelka to tło + `::before`, bo `clip-path` ucina obramowanie; kolor wnętrza przez `--tile`). Prawy odstęp kafelka musi być większy niż skos (14 px), żeby tekst nie wszedł pod krawędź.
 - **Liczby w kafelkach** przez `<FitValue className="total">` zamiast `<div className="stat-value total">`: zmniejsza czcionkę, gdy liczba z jednostką się nie mieści (bez zawijania i wielokropka). Potrzebuje kolumny o znanej szerokości (`minmax(0, 1fr)`, nie `auto`). Podsumowanie w Ekipie na telefonie: „Wydatki” wąskie, „Łącznie” bierze resztę (`.trip-summary`).
 - **Tytuł wyprawy** (`.trip-title` w `Dashboard.jsx`): duży w Ekipie, jedna linia w pozostałych zakładkach.
+- **Ikony nagłówków sekcji:** tylko `<SectionIcon name="…" />`, kształty w `lib/sectionIcons.js`: viewBox 32, białe linie 2,2 i dokładnie jeden kolorowy element z palety. Pierwsze osiem jest 1:1 z zatwierdzonego wzorca. Wyjątek: nagłówek kategorii w Ekwipunku ma ikonę jak na przycisku. Przyciski, dolny pasek i formularze nadal używają `react-icons`.
 - **Kwoty i kilogramy** przez `formatAmount` z `lib/format.js`.
 
 ### Ruch (tokeny w `App.css`, `useEnterOnce.js`, `Reveal.jsx`, `lib/motion.js`)
 
-- **Zasada:** ruch ma informować albo pomagać w orientacji; animujemy tylko `transform` i `opacity` (wyjątki: `clip-path` przy rysowaniu profilu, `RideFishing`, `GpxMap`, `FerryTicket`, `CompassButton`), bez przejmowania przewijania, bez pętli. Bez bibliotek animacji.
+- **Zasada:** ruch ma informować albo pomagać w orientacji; animujemy tylko `transform` i `opacity` (wyjątki: `clip-path` przy rysowaniu profilu, `RideFishing`, `GpxMap`, `FerryTicket`, `CompassButton`, `stroke-dashoffset` w `SectionIcon`, `offset-distance` monety w `TransferList`), bez przejmowania przewijania, bez pętli. Bez bibliotek animacji.
 - **Tokeny w `:root`:** `--dur-fast` 150 ms, `--dur-base` 250 ms, `--dur-enter` 600 ms, `--dur-draw` 1400 ms, `--dur-sweep` 900 ms, `--ease-out-soft` `cubic-bezier(.2,.7,.2,1)`, `--ease-in-out`, `--enter-shift` 24 px, `--stagger` 90 ms. Nowe animacje biorą czasy i krzywe z tokenów.
 - **`<Reveal id="…" order={n} className="card">`** zastępuje `<div className="card">` głównych kart zakładek: karta wjeżdża raz (opacity + przesunięcie z dołu), gdy pojawi się na ekranie; `order` daje opóźnienie `n × --stagger`. Pamięć „już widziane” jest w module (`lib/motion.js`), w zakresie wyprawy (`RevealScopeProvider` w `Dashboard`) — wejście nie powtarza się przy zmianie zakładki ani po odświeżeniu danych (po przeładowaniu strony tak).
 - **Treść nie zależy od animacji:** stan bazowy w CSS = stan końcowy. JS dodaje `.reveal-wait` (tylko `opacity: 0`) przed malowaniem wyłącznie, gdy jest IntersectionObserver, nie ma `prefers-reduced-motion` i karta nie była widziana. Obserwator: `threshold: 0`, `rootMargin: 0px 0px -48px 0px` — karta odsłania się, gdy tylko jej górna krawędź wejdzie na ekran (także karta wyższa niż ekran); 48 px to mniej niż dolny odstęp `.app-main` (50–84 px), więc ostatnia karta na stronie też się odsłoni. Jeśli obserwator nie wywoła callbacku w 1,2 s (żadnego, także `isIntersecting = false`), karta pokazuje się bez animacji. `markSeen` przy odsłonięciu, nie przy montowaniu (StrictMode). Po `animationend` klasy znikają — na karcie nie zostaje `transform` (psułby `position: fixed` dialogów).
 - **`useEnterOnce(el, {…})`** — wspólna logika `Reveal` i rysowania (obserwator, „już widziane”, wyjścia awaryjne, sprzątanie klas). `el` pochodzi ze stanu (callback ref), więc hook rusza też, gdy element pojawi się później; element o rozmiarze 0 czeka na rozmiar; zmiana `id` zaczyna od nowa bez odmontowania. `animationend` bąbelkuje, dlatego liczy się tylko nazwa `endAnimation` na samym elemencie lub jego grupach (`endTarget`); zapasowe sprzątanie po 3,5 s (musi być dłuższe niż najdłuższa animacja). `onRun` rusza razem z animacją (dla ruchu w JS) i może zwrócić funkcję sprzątającą. Przy `minRatio` > 0 decyduje `intersectionRatio`, nie samo `isIntersecting`.
+- **Ikony sekcji i monety (raz na otwarcie zakładki):** `useEnterOnce` z opcją `memory` — `Dashboard` tworzy nowy `Set` przy każdej zmianie zakładki (`OpeningScopeProvider`), więc edycja, filtr, odświeżenie i powrót ze szczegółów trasy niczego nie powtarzają. Poza zakładkami (okna) rysują się przy każdym zamontowaniu. Tylko CSS, bez rAF. Kreskowanie linii istnieje wyłącznie w keyframes. Monety: pierwsza po 0,5 s, kolejne co 0,35 s, liczone między wierszami, które właśnie się pojawiły; klucz to para osób; od 769 px łuk wypełnia miejsce między osobami (szerokość mierzona w JS, `offset-path` inline); `cleanupMs` dłuższe, bo przy wielu wierszach ostatnia moneta rusza późno.
 - **Efekt otwarcia (`useStage.js`):** jeden na górze każdej zakładki i na ekranie wyboru, przy **każdym** otwarciu (nie raz na sesję), 1,3–1,8 s (logo 2,3 s, Ekipa 4,3 s, Pliki i Trasy 3,9 s).
   - Rusza przy zamontowaniu, w `useLayoutEffect`. Zakładki są odmontowywane przy przełączaniu i renderowane po wczytaniu danych, więc odświeżenie, edycja i filtr go nie powtarzają. Nie nadawaj tym komponentom `key` zależnego od danych.
   - `element.animate()` z `fill: backwards`; CSS opisuje tylko stan końcowy. Elementy z tym samym `timing` są zsynchronizowane, a moment zdarzenia to ułamek drogi (`offset` / `at`), nie czas.

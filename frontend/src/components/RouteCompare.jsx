@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { LuChevronLeft, LuArrowLeftRight, LuMountain, LuGitCompareArrows } from "react-icons/lu";
+import { LuChevronLeft, LuArrowLeftRight } from "react-icons/lu";
 import RouteMap from "./RouteMap";
 import ElevationProfile from "./ElevationProfile";
+import SectionIcon from "./SectionIcon";
 import useTrack from "./useTrack";
 import {
   COMPARE_COLORS, routeGroup, estimateMinutes, nearestIndex, voteCount,
@@ -64,7 +65,7 @@ export default function RouteCompare({ routes, aId, bId, onChange, onBack }) {
       </button>
 
       <div className="route-detail-head">
-        <h2 className="route-detail-title"><LuGitCompareArrows size={22} /> Porównanie tras</h2>
+        <h2 className="route-detail-title"><SectionIcon name="compare" /> Porównanie tras</h2>
       </div>
 
       <div className="card route-compare-pick">
@@ -131,7 +132,7 @@ export default function RouteCompare({ routes, aId, bId, onChange, onBack }) {
       </div>
 
       <div className="card">
-        <div className="card-title"><span><LuMountain size={16} /></span> Profile wysokości</div>
+        <div className="card-title"><SectionIcon name="profile" /> Profile wysokości</div>
         {hasElevation && (
           <ElevationProfile series={series} kind={a.kind} activeDistance={active} onActive={setActive}
             drawId={`porownanie:${a.id}:${b.id}`} />

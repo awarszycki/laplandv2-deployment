@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { LuWallet, LuArrowLeftRight, LuArrowRight, LuArrowUpRight, LuReceipt } from "react-icons/lu";
+import { LuArrowUpRight, LuReceipt } from "react-icons/lu";
 import ConfirmDialog from "./ConfirmDialog";
 import MemberExpenseDialog from "./MemberExpenseDialog";
 import { calculateBalances, calculateTransfers } from "../lib/finance";
@@ -8,6 +8,8 @@ import { useMemberColor } from "./MemberColors";
 import { initials } from "../lib/colors";
 import Reveal from "./Reveal";
 import PaidBar from "./PaidBar";
+import SectionIcon from "./SectionIcon";
+import TransferList from "./TransferList";
 import { FreshSweep } from "./LightSweep";
 
 const EUR_TO_PLN = 4.35;
@@ -106,7 +108,10 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
   };
 
   const balances = useMemo(() => calculateBalances(members, expenses), [expenses, members]);
-  const transfers = useMemo(() => calculateTransfers(balances, members), [balances, members]);
+  // calculateTransfers tylko przepisuje pole name do from / to. Dostaje w nim całą osobę, bo kolor i klucz
+  // wiersza wymagają id, a imiona mogą się powtarzać.
+  const transfers = useMemo(
+    () => calculateTransfers(balances, members.map(m => ({ id: m.id, name: m }))), [balances, members]);
 
   const getName = id => members.find(m => m.id === id)?.name || "?";
   const splitLabel = (splitIds) => {
@@ -124,7 +129,7 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
 
       {/* === BILANS === */}
       <Reveal id="finanse-bilans" className="card">
-        <div className="card-title"><span><LuWallet size={16} /></span> Bilans</div>
+        <div className="card-title"><SectionIcon name="balance" /> Bilans</div>
         {members.length === 0 ? (
           <div className="empty-state">Najpierw dodaj uczestników w zakładce Ekipa</div>
         ) : (
@@ -154,27 +159,22 @@ export default function Finanse({ members, expenses, currentUser, onAddExpense, 
       </Reveal>
 
       {/* === PRZELEWY === */}
-      {transfers.length > 0 && (
-        <Reveal id="finanse-przelewy" order={1} className="card">
-          <div className="card-title"><span><LuArrowLeftRight size={16} /></span> Przelewy</div>
-          <ul className="transfer-list">
-            {transfers.map((t, i) => (
-              <li key={i} className="transfer-item">
-                <strong>{t.from}</strong>
-                <span className="transfer-arrow"><LuArrowRight size={15} /></span>
-                <strong>{t.to}</strong>
-                <span className="transfer-amount">{formatAmount(t.amount)}<span className="stat-unit">zł</span></span>
-              </li>
-            ))}
-          </ul>
-        </Reveal>
-      )}
+      <Reveal id="finanse-przelewy" order={1} className="card">
+        <div className="card-title"><SectionIcon name="transfers" /> Przelewy</div>
+        {transfers.length > 0 ? <TransferList transfers={transfers} /> : (
+          <div className="empty-state">
+            {expenses.length > 0
+              ? "Brak przelewów, wszyscy są rozliczeni"
+              : "Dodaj pierwszy wydatek, a policzymy, kto komu oddaje"}
+          </div>
+        )}
+      </Reveal>
 
       {/* === WYDATKI === */}
       <Reveal id="finanse-wydatki" order={2} className="card">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "16px" }}>
           <div className="card-title" style={{ margin: 0, paddingBottom: 0, border: "none" }}>
-            <span><LuReceipt size={16} /></span> Wydatki ({expenses.length})
+            <SectionIcon name="expenses" /> Wydatki ({expenses.length})
           </div>
           {!showForm && (
             <button className="btn btn-primary btn-sm" onClick={() => setShowForm(true)} disabled={members.length === 0}>

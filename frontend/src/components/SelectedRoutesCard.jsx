@@ -1,9 +1,10 @@
-import { LuRoute, LuArrowUp, LuClock, LuChevronRight, LuThumbsUp } from "react-icons/lu";
+import { LuArrowUp, LuClock, LuChevronRight, LuThumbsUp } from "react-icons/lu";
 import { KindBadge, dayLabel } from "./RouteBadges";
 import {
   selectedRoutes, voteCount, estimateMinutes, formatDistance, formatDuration, formatMeters,
 } from "../lib/routes";
 import Reveal from "./Reveal";
+import SectionIcon from "./SectionIcon";
 
 // Na górze zakładki Ekipa: warianty wybrane przez ekipę (po jednym na dzień/etap)
 export default function SelectedRoutesCard({ routes, onOpen }) {
@@ -13,7 +14,7 @@ export default function SelectedRoutesCard({ routes, onOpen }) {
   return (
     <Reveal id="ekipa-wybrane-trasy" className="card">
       <div className="card-title">
-        <span><LuRoute size={16} /></span> {chosen.length === 1 ? "Wybrana trasa" : "Wybrane trasy"}
+        <SectionIcon name="chosenRoutes" /> {chosen.length === 1 ? "Wybrana trasa" : "Wybrane trasy"}
       </div>
       <ul className="selected-routes">
         {chosen.map(r => (

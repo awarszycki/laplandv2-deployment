@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
-  LuChevronLeft, LuDownload, LuPencil, LuTrash2, LuMountain, LuGitBranch, LuGitCompareArrows,
-  LuThumbsUp, LuCircleCheck, LuUsers,
+  LuChevronLeft, LuDownload, LuPencil, LuTrash2, LuGitBranch, LuGitCompareArrows,
+  LuThumbsUp, LuCircleCheck,
 } from "react-icons/lu";
 import FitValue from "./FitValue";
 import RouteMap from "./RouteMap";
@@ -11,6 +11,7 @@ import useTrack from "./useTrack";
 import LightSweep, { FreshSweep } from "./LightSweep";
 import { useCurrentMember, MemberPicker, RouteDecision, RouteComments } from "./RouteDiscussion";
 import { KindBadge, KIND_ICON, dayLabel } from "./RouteBadges";
+import SectionIcon from "./SectionIcon";
 import { formatSize, formatDate } from "../lib/attachments";
 import {
   ROUTE_KINDS, MAX_DAY, gpxUrl, bikeSpeed, estimateMinutes, isVersion, routeGroup, versionsLabel,
@@ -135,7 +136,7 @@ function Versions({ group, current, members, onOpen, onCompare, onPropose }) {
   return (
     <div className="card">
       <div className="card-title">
-        <span><LuGitBranch size={16} /></span> Wersje trasy ({versions.length ? versionsLabel(versions.length) : "brak"})
+        <SectionIcon name="versions" /> Wersje trasy ({versions.length ? versionsLabel(versions.length) : "brak"})
       </div>
       <ul className="route-versions">
         {group.map(r => {
@@ -258,13 +259,13 @@ export default function RouteDetail({
 
       <div className={`card${isSelected(route) ? " chosen" : ""}`}>
         {justSelected === route.id && <LightSweep onEnd={() => setJustSelected(null)} />}
-        <div className="card-title"><span><LuUsers size={16} /></span> Decyzja ekipy</div>
+        <div className="card-title"><SectionIcon name="decision" /> Decyzja ekipy</div>
         <MemberPicker id="route-me" members={members} value={memberId} onChange={setMemberId} />
         <RouteDecision key={route.id} route={route} members={members} memberId={memberId} onVote={onVote} onSelect={select} />
       </div>
 
       <div className="card">
-        <div className="card-title"><span><LuMountain size={16} /></span> Profil wysokości</div>
+        <div className="card-title"><SectionIcon name="profile" /> Profil wysokości</div>
         {track && hasElevation && (
           <ElevationProfile series={series} kind={route.kind} activeDistance={active} onActive={setActive}
             drawId={`profil:${route.id}`} />
